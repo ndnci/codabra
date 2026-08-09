@@ -40,4 +40,4 @@ jobs:
           else
             DIST_TAG=""
           fi
-          pnpm --filter @ndnci/codabra publish --access public --provenance --no-git-checks $DIST_TAG
+          pnpm changeset publish $DIST_TAG
