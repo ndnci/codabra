@@ -5,12 +5,15 @@ export { NextjsProviderV16, createNextjsProvider, nextjsVersions } from './nextj
 export { nextjsRegistryEntry } from './nextjs';
 export { NodeExpressProvider, nodeRegistryEntry } from './node';
 export { NodeExpressRenderer } from './node/renderer';
+export { PurePhpProvider, phpRegistryEntry } from './php';
+export { PurePhpRenderer } from './php/renderer';
 
 // ─────────────────────────────────────────────
 // Provider registry
 // ─────────────────────────────────────────────
 import { nextjsRegistryEntry } from './nextjs';
 import { nodeRegistryEntry } from './node';
+import { phpRegistryEntry } from './php';
 import type { ProviderRegistryEntry } from './types';
 
 /**
@@ -18,7 +21,11 @@ import type { ProviderRegistryEntry } from './types';
  * To add a new provider: create its package, implement the Provider interface,
  * register a ProviderRegistryEntry here.
  */
-export const providerRegistry: ProviderRegistryEntry[] = [nextjsRegistryEntry, nodeRegistryEntry];
+export const providerRegistry: ProviderRegistryEntry[] = [
+  nextjsRegistryEntry,
+  nodeRegistryEntry,
+  phpRegistryEntry,
+];
 
 /**
  * Look up a provider by name.
