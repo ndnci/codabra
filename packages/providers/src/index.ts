@@ -9,6 +9,8 @@ export { PurePhpProvider, phpRegistryEntry } from './php';
 export { PurePhpRenderer } from './php/renderer';
 export { GoProvider, goRegistryEntry } from './go';
 export { GoRenderer } from './go/renderer';
+export { SymfonyProvider, symfonyRegistryEntry } from './symfony';
+export { SymfonyRenderer } from './symfony/renderer';
 
 // ─────────────────────────────────────────────
 // Provider registry
@@ -17,6 +19,7 @@ import { nextjsRegistryEntry } from './nextjs';
 import { nodeRegistryEntry } from './node';
 import { phpRegistryEntry } from './php';
 import { goRegistryEntry } from './go';
+import { symfonyRegistryEntry } from './symfony';
 import type { ProviderRegistryEntry } from './types';
 
 /**
@@ -29,6 +32,7 @@ export const providerRegistry: ProviderRegistryEntry[] = [
   nodeRegistryEntry,
   phpRegistryEntry,
   goRegistryEntry,
+  symfonyRegistryEntry,
 ];
 
 /**

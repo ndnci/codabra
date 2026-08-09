@@ -28,7 +28,7 @@ function phpType(field: ApplicationField): string {
   return phpTypeMap[field.type] ?? field.type;
 }
 
-function renderModel(model: ApplicationModel): GeneratedFile {
+export function renderPhpModel(model: ApplicationModel): GeneratedFile {
   const fields = [...model.fields].sort(
     (left, right) => Number(right.required) - Number(left.required),
   );
@@ -45,7 +45,7 @@ function renderModel(model: ApplicationModel): GeneratedFile {
   };
 }
 
-function renderRepositoryPort(model: ApplicationModel): GeneratedFile {
+export function renderPhpRepositoryPort(model: ApplicationModel): GeneratedFile {
   return {
     path: `src/Application/Port/${model.name}Repository.php`,
     content: `<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Application\\Port;\n\nuse App\\Domain\\Model\\${model.name};\n\n${generatedHeader('//')}\ninterface ${model.name}Repository\n{\n    /** @return list<${model.name}> */\n    public function all(): array;\n    public function find(string $id): ?${model.name};\n    /** @param array<string, mixed> $data */\n    public function create(array $data): ${model.name};\n    /** @param array<string, mixed> $data */\n    public function update(string $id, array $data): ?${model.name};\n    public function delete(string $id): bool;\n}\n`,
@@ -61,7 +61,7 @@ function constructorArguments(model: ApplicationModel): string {
     .join('\n');
 }
 
-function renderRepositoryAdapter(model: ApplicationModel): GeneratedFile {
+export function renderPhpRepositoryAdapter(model: ApplicationModel): GeneratedFile {
   return {
     path: `src/Infrastructure/Persistence/InMemory${model.name}Repository.php`,
     content: `<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Infrastructure\\Persistence;\n\nuse App\\Application\\Port\\${model.name}Repository;\nuse App\\Domain\\Model\\${model.name};\n\n${generatedHeader('//')}\nfinal class InMemory${model.name}Repository implements ${model.name}Repository\n{\n    /** @var array<string, ${model.name}> */\n    private array $records = [];\n\n    public function all(): array { return array_values($this->records); }\n    public function find(string $id): ?${model.name} { return $this->records[$id] ?? null; }\n\n    public function create(array $data): ${model.name}\n    {\n        $record = new ${model.name}(\n            id: self::uuid(),\n${constructorArguments(model)}\n        );\n        $this->records[$record->id] = $record;\n        return $record;\n    }\n\n    public function update(string $id, array $data): ?${model.name}\n    {\n        $current = $this->find($id);\n        if ($current === null) return null;\n        $merged = array_merge(get_object_vars($current), $data);\n        $record = new ${model.name}(\n            id: $id,\n${constructorArguments(model).replaceAll('$data', '$merged')}\n        );\n        $this->records[$id] = $record;\n        return $record;\n    }\n\n    public function delete(string $id): bool\n    {\n        if (!isset($this->records[$id])) return false;\n        unset($this->records[$id]);\n        return true;\n    }\n\n    private static function uuid(): string\n    {\n        $bytes = random_bytes(16);\n        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);\n        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);\n        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));\n    }\n}\n`,
@@ -99,9 +99,9 @@ export class PurePhpRenderer implements TargetRenderer {
     return {
       files: [
         ...application.models.flatMap((model) => [
-          renderModel(model),
-          renderRepositoryPort(model),
-          renderRepositoryAdapter(model),
+          renderPhpModel(model),
+          renderPhpRepositoryPort(model),
+          renderPhpRepositoryAdapter(model),
         ]),
         renderFrontController(application),
         {
