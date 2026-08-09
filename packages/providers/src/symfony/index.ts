@@ -16,8 +16,9 @@ export class SymfonyProvider implements Provider {
     return generateToDirectory(config, appDir, new SymfonyRenderer());
   }
 
-  async startDev(appDir: string): Promise<void> {
-    execSync('symfony server:start', { cwd: appDir, stdio: 'inherit' });
+  async startDev(appDir: string, options?: { port?: string }): Promise<void> {
+    const port = options?.port ?? String(this.port);
+    execSync(`symfony server:start --port=${port}`, { cwd: appDir, stdio: 'inherit' });
   }
 
   async runBuild(appDir: string): Promise<void> {

@@ -15,8 +15,12 @@ export class GoProvider implements Provider {
     return generateToDirectory(config, appDir, new GoRenderer());
   }
 
-  async startDev(appDir: string): Promise<void> {
-    execSync('go run ./cmd/api', { cwd: appDir, stdio: 'inherit' });
+  async startDev(appDir: string, options?: { port?: string }): Promise<void> {
+    execSync('go run ./cmd/api', {
+      cwd: appDir,
+      stdio: 'inherit',
+      env: { ...process.env, PORT: options?.port ?? String(this.port) },
+    });
   }
 
   async runBuild(appDir: string): Promise<void> {

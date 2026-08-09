@@ -15,8 +15,9 @@ export class PurePhpProvider implements Provider {
     return generateToDirectory(config, appDir, new PurePhpRenderer());
   }
 
-  async startDev(appDir: string): Promise<void> {
-    execSync('composer serve', { cwd: appDir, stdio: 'inherit' });
+  async startDev(appDir: string, options?: { port?: string }): Promise<void> {
+    const port = options?.port ?? String(this.port);
+    execSync(`php -S localhost:${port} -t public`, { cwd: appDir, stdio: 'inherit' });
   }
 
   async runBuild(appDir: string): Promise<void> {

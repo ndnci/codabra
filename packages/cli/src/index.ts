@@ -53,13 +53,13 @@ export function createCli(): Command {
     .option('-p, --provider <name>', 'Provider to start (defaults to first in codabra.json)')
     .option('-c, --config <path>', 'Path to the config directory')
     .option('-a, --app-dir <path>', 'Path to the target application directory')
-    .option('--port <port>', 'Port for the dev server', '3000')
+    .option('--port <port>', 'Port for the dev server (defaults to the provider port)')
     .action(async (opts) => {
       await devCommand({
         providerFilter: opts.provider as string | undefined,
         config: opts.config as string | undefined,
         appDir: opts.appDir as string | undefined,
-        port: opts.port as string,
+        port: opts.port as string | undefined,
       });
     });
 

@@ -72,10 +72,10 @@ export async function devCommand(opts: DevOptions = {}): Promise<void> {
 
   // 3. Start the dev server
   const appDir = opts.appDir ?? findAppDir(cwd, cfg.provider);
-  const port = opts.port ?? '3000';
+  const provider = getProvider(cfg.provider).create();
+  const port = opts.port ?? String(provider.port);
 
   logSuccess(`Starting ${cfg.provider} dev server on http://localhost:${port} …`);
 
-  const provider = getProvider(cfg.provider).create();
   await provider.startDev(appDir, { port });
 }

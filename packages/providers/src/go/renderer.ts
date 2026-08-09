@@ -117,7 +117,7 @@ export class GoRenderer implements TargetRenderer {
         renderHttp(application),
         {
           path: 'cmd/api/main.go',
-          content: `package main\n\n${generatedHeader('//')}\nimport (\n\t"log"\n\t"net/http"\n\t"codabra-app/internal/interfaces/httpapi"\n)\n\nfunc main() {\n\tlog.Println("Codabra API listening on :8080")\n\tlog.Fatal(http.ListenAndServe(":8080", httpapi.Router()))\n}\n`,
+          content: `package main\n\n${generatedHeader('//')}\nimport (\n\t"log"\n\t"net/http"\n\t"os"\n\t"codabra-app/internal/interfaces/httpapi"\n)\n\nfunc main() {\n\tport := os.Getenv("PORT")\n\tif port == "" {\n\t\tport = "8080"\n\t}\n\tlog.Printf("Codabra API listening on :%s", port)\n\tlog.Fatal(http.ListenAndServe(":"+port, httpapi.Router()))\n}\n`,
         },
         { path: 'go.mod', content: 'module codabra-app\n\ngo 1.23\n' },
       ],

@@ -20,6 +20,7 @@ describe('GoRenderer', () => {
     const result = new GoRenderer().render(application);
     const paths = result.files.map((file) => file.path);
     const router = result.files.find((file) => file.path.endsWith('router.go'))?.content;
+    const main = result.files.find((file) => file.path === 'cmd/api/main.go')?.content;
 
     expect(paths).toEqual(
       expect.arrayContaining([
@@ -32,5 +33,7 @@ describe('GoRenderer', () => {
       ]),
     );
     expect(router).toContain('mux.Handle("GET /api/users/{id}", requireAuthentication(getUser))');
+    expect(main).toContain('port := os.Getenv("PORT")');
+    expect(main).toContain('http.ListenAndServe(":"+port, httpapi.Router())');
   });
 });
