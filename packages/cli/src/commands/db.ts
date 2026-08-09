@@ -4,6 +4,7 @@ import * as path from 'path';
 import { getOrmAdapter } from '@codabra/core';
 import { findConfigDir, findAppDir, logError, logInfo, logSuccess, logWarn } from '../utils';
 import { readProviderConfigs } from './generate';
+import { getProvider } from '@codabra/providers';
 
 export interface DbActionOptions {
   appDir: string;
@@ -114,6 +115,11 @@ export async function dbCommand(opts: DbCommandOptions): Promise<boolean> {
 
   let allOk = true;
   for (const cfg of providerConfigs) {
+    const provider = getProvider(cfg.provider).create();
+    if (provider.persistence !== 'codabra-orm') {
+      logWarn(`Skipping ${cfg.provider}: database lifecycle is managed by the provider.`);
+      continue;
+    }
     const appDir = findAppDir(cwd, cfg.provider);
     logInfo(`Running db ${opts.action} for ${cfg.provider} (${cfg.orm} + ${cfg.database})…`);
 

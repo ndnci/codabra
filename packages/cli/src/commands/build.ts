@@ -1,6 +1,6 @@
-import { spawn } from 'child_process';
 import { generateCommand, readProviderConfigs } from './generate';
 import { findAppDir, logInfo, logError, logSuccess, logWarn } from '../utils';
+import { getProvider } from '@codabra/providers';
 
 export interface BuildOptions {
   /** Build only this specific provider (defaults to first in codabra.json) */
@@ -46,25 +46,8 @@ export async function buildCommand(opts: BuildOptions = {}): Promise<void> {
   }
 
   const appDir = opts.appDir ?? findAppDir(cwd, cfg.provider);
-  logInfo(`Running Next.js build in ${appDir} …`);
-
-  const child = spawn('npx', ['next', 'build'], {
-    cwd: appDir,
-    stdio: 'inherit',
-    shell: true,
-  });
-
-  child.on('close', (code) => {
-    if (code === 0) {
-      logSuccess('Build complete!');
-    } else {
-      logError(`Build failed with exit code ${code}`);
-      process.exit(code ?? 1);
-    }
-  });
-
-  child.on('error', (err) => {
-    logError(`Failed to run build: ${err.message}`);
-    process.exit(1);
-  });
+  const provider = getProvider(cfg.provider).create();
+  logInfo(`Running ${provider.label} build in ${appDir} …`);
+  await provider.runBuild(appDir);
+  logSuccess('Build complete!');
 }

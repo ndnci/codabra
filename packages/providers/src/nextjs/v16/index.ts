@@ -15,6 +15,8 @@ import { NextjsRenderer } from '../renderer';
 export class NextjsProviderV16 implements Provider {
   readonly name = 'nextjs';
   readonly label = 'Next.js 16 (App Router)';
+  readonly persistence = 'codabra-orm' as const;
+  readonly port = 3000;
   readonly initCommand =
     'npx create-next-app@16.2.3 . --typescript --eslint --tailwind --app --src-dir --import-alias "@/*" --yes';
 
@@ -26,9 +28,9 @@ export class NextjsProviderV16 implements Provider {
     return generateToDirectory(config, appDir, new NextjsRenderer(), options);
   }
 
-  async startDev(appDir: string): Promise<void> {
+  async startDev(appDir: string, options?: { port?: string }): Promise<void> {
     // Run next dev in the app directory — inherits stdio so output is visible
-    const cmd = `cd ${JSON.stringify(appDir)} && npx next dev`;
+    const cmd = `cd ${JSON.stringify(appDir)} && npx next dev --port ${options?.port ?? '3000'}`;
     execSync(cmd, { stdio: 'inherit' });
   }
 

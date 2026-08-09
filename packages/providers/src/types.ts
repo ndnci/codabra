@@ -14,6 +14,12 @@ export interface Provider {
   /** Command used to initialise a fresh app, e.g. "npx create-next-app@latest ." */
   readonly initCommand: string;
 
+  /** Whether Codabra must manage a JavaScript ORM for this target. */
+  readonly persistence: 'codabra-orm' | 'provider-native';
+
+  /** Default HTTP port exposed by dev and Docker commands. */
+  readonly port: number;
+
   /**
    * Generate / update the target application from the config set.
    * @param config   The parsed and validated config set
@@ -30,7 +36,7 @@ export interface Provider {
    * Start the framework dev server inside the target app directory.
    * Returns the child process (so the CLI can forward SIGINT, etc.).
    */
-  startDev(appDir: string): Promise<void>;
+  startDev(appDir: string, options?: { port?: string }): Promise<void>;
 
   /**
    * Run the framework build inside the target app directory.

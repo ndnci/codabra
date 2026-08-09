@@ -8,6 +8,8 @@ export class NodeExpressProvider implements Provider {
   readonly name = 'node';
   readonly label = 'Node.js / Express';
   readonly initCommand = 'npm init -y';
+  readonly persistence = 'provider-native' as const;
+  readonly port = 3000;
 
   async generate(
     config: ConfigSet,
@@ -17,8 +19,12 @@ export class NodeExpressProvider implements Provider {
     return generateToDirectory(config, appDir, new NodeExpressRenderer(), options);
   }
 
-  async startDev(appDir: string): Promise<void> {
-    execSync('npm run dev', { cwd: appDir, stdio: 'inherit' });
+  async startDev(appDir: string, options?: { port?: string }): Promise<void> {
+    execSync('npm run dev', {
+      cwd: appDir,
+      stdio: 'inherit',
+      env: { ...process.env, PORT: options?.port ?? '3000' },
+    });
   }
 
   async runBuild(appDir: string): Promise<void> {

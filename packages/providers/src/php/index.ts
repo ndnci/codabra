@@ -8,6 +8,8 @@ export class PurePhpProvider implements Provider {
   readonly name = 'php';
   readonly label = 'PHP 8.2 (framework-free)';
   readonly initCommand = 'composer init --no-interaction --name=codabra/php-app';
+  readonly persistence = 'provider-native' as const;
+  readonly port = 8000;
 
   async generate(config: ConfigSet, appDir: string): Promise<CompilerResult> {
     return generateToDirectory(config, appDir, new PurePhpRenderer());

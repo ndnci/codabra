@@ -275,42 +275,40 @@ export async function main(projectName?: string): Promise<void> {
 
   const provider = providerRegistry.find((p) => p.name === providerName)!.create();
 
-  // Choose ORM
-  const ormChoices = ormRegistry.map((o, idx) => ({
-    name: idx === 0 ? `${o.label} (recommended)` : o.label,
-    value: o.name,
-  }));
+  let ormName = 'native';
+  let database = 'memory';
+  let persistenceLabel = 'Provider native';
+  if (provider.persistence === 'codabra-orm') {
+    const ormChoices = ormRegistry.map((o, idx) => ({
+      name: idx === 0 ? `${o.label} (recommended)` : o.label,
+      value: o.name,
+    }));
+    ormName = await select({
+      message: 'Choose an ORM:',
+      choices: ormChoices,
+      default: ormRegistry[0]?.name,
+    });
 
-  const ormName = await select({
-    message: 'Choose an ORM:',
-    choices: ormChoices,
-    default: ormRegistry[0]?.name,
-  });
-
-  // Choose database
-  const selectedOrm = ormRegistry.find((o) => o.name === ormName)!;
-  const dbChoices = selectedOrm.supportedDatabases.map((d, idx) => ({
-    name: idx === 0 ? `${d.label} (default)` : d.label,
-    value: d.name,
-  }));
-  const database = await select({
-    message: 'Choose a database:',
-    choices: dbChoices,
-    default: selectedOrm.defaultDatabase,
-  });
-
-  // Check Docker availability if the chosen database requires it
-  await ensureDockerIfNeeded(database, confirm);
+    const selectedOrm = ormRegistry.find((o) => o.name === ormName)!;
+    const dbChoices = selectedOrm.supportedDatabases.map((d, idx) => ({
+      name: idx === 0 ? `${d.label} (default)` : d.label,
+      value: d.name,
+    }));
+    database = await select({
+      message: 'Choose a database:',
+      choices: dbChoices,
+      default: selectedOrm.defaultDatabase,
+    });
+    persistenceLabel = `${selectedOrm.label} / ${selectedOrm.supportedDatabases.find((d) => d.name === database)?.label ?? database}`;
+    await ensureDockerIfNeeded(database, confirm);
+  }
 
   // Confirm
   console.log('');
   console.log(chalk.bold('Project summary:'));
   console.log(`  Name:     ${chalk.cyan(projectName)}`);
   console.log(`  Provider: ${chalk.cyan(provider.label)}`);
-  console.log(`  ORM:      ${chalk.cyan(selectedOrm.label)}`);
-  console.log(
-    `  Database: ${chalk.cyan(selectedOrm.supportedDatabases.find((d) => d.name === database)?.label ?? database)}`,
-  );
+  console.log(`  Storage:  ${chalk.cyan(persistenceLabel)}`);
   console.log('');
 
   const confirmed = await confirm({ message: 'Create project?', default: true });
@@ -368,10 +366,12 @@ export async function main(projectName?: string): Promise<void> {
   }
 
   // ── Inject ORM dependencies ────────────────
-  injectOrmDeps(appDir, ormName, database);
+  if (provider.persistence === 'codabra-orm') {
+    injectOrmDeps(appDir, ormName, database);
+  }
 
   // ── Done ───────────────────────────────────
-  const needsDocker = database !== 'sqlite';
+  const needsDocker = provider.persistence === 'codabra-orm' && database !== 'sqlite';
 
   console.log('');
   console.log(chalk.green.bold('✔ Project created!'));
@@ -386,13 +386,15 @@ export async function main(projectName?: string): Promise<void> {
   }
   console.log(
     `  ${chalk.cyan('pnpm codabra generate')}   ${chalk.dim(
-      needsDocker
-        ? '# generate app + push schema (needs DB running)'
-        : '# generate app + push schema to SQLite',
+      provider.persistence === 'provider-native'
+        ? '# generate the target application'
+        : needsDocker
+          ? '# generate app + push schema (needs DB running)'
+          : '# generate app + push schema to SQLite',
     )}`,
   );
   console.log(
-    `  ${chalk.cyan('pnpm codabra dev')}         ${chalk.dim('# start dev server (also starts DB if needed)')}`,
+    `  ${chalk.cyan('pnpm codabra dev')}         ${chalk.dim(needsDocker ? '# start database and dev server' : '# start dev server')}`,
   );
   console.log('');
   console.log(`Edit config files in ${chalk.bold('./config')} to define your application.`);

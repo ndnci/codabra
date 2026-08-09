@@ -33,7 +33,9 @@ export interface GenerateOptions {
 
 /** Reads the `providers` array from codabra.json */
 export function readProviderConfigs(cwd: string): ProviderConfig[] {
-  const filePath = path.join(cwd, 'codabra.json');
+  const configDir = findConfigDir(cwd);
+  const projectRoot = configDir ? path.dirname(configDir) : cwd;
+  const filePath = path.join(projectRoot, 'codabra.json');
   if (!fs.existsSync(filePath)) return [];
   try {
     const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Record<string, unknown>;
@@ -43,8 +45,13 @@ export function readProviderConfigs(cwd: string): ProviderConfig[] {
       .filter((p): p is Record<string, unknown> => typeof p === 'object' && p !== null)
       .map((p) => ({
         provider: typeof p.provider === 'string' ? p.provider : 'nextjs',
-        orm: typeof p.orm === 'string' ? p.orm : 'drizzle',
-        database: typeof p.database === 'string' ? p.database : 'sqlite',
+        orm: typeof p.orm === 'string' ? p.orm : p.provider === 'nextjs' ? 'drizzle' : 'native',
+        database:
+          typeof p.database === 'string'
+            ? p.database
+            : p.provider === 'nextjs'
+              ? 'sqlite'
+              : 'memory',
       }));
   } catch {
     return [];
@@ -206,7 +213,7 @@ export async function generateCommand(opts: GenerateOptions = {}): Promise<boole
   let allOk = true;
 
   for (const cfg of providerConfigs) {
-    logInfo(`\nProvider: ${cfg.provider} | ORM: ${cfg.orm} | Database: ${cfg.database}`);
+    logInfo(`\nProvider: ${cfg.provider} | Persistence: ${cfg.orm} / ${cfg.database}`);
 
     const appDir = opts.appDir ?? findAppDir(cwd, cfg.provider);
     logInfo(`Target app directory: ${appDir}`);
@@ -237,44 +244,41 @@ export async function generateCommand(opts: GenerateOptions = {}): Promise<boole
     result.warnings.forEach((w) => logWarn(w));
     result.filesWritten.forEach((f) => logSuccess(`  ${f}`));
 
-    // Ensure ORM runtime deps are present in the app's package.json
-    await syncOrmDeps(appDir, projectRoot, cfg.orm, cfg.database);
+    if (provider.persistence === 'codabra-orm') {
+      await syncOrmDeps(appDir, projectRoot, cfg.orm, cfg.database);
 
-    // ── ORM config file (e.g. drizzle.config.ts) ──────────────────────
-    const adapter = getOrmAdapter(cfg.orm, cfg.database);
-    const ormConfigPath = adapter.getOrmConfigFilePath();
-    if (ormConfigPath) {
-      const ormConfigContent = adapter.generateOrmConfigFile()!;
-      fs.writeFileSync(path.join(appDir, ormConfigPath), ormConfigContent, 'utf-8');
-      logSuccess(`  ${ormConfigPath}`);
-    }
-
-    // ── .env.local (only create if missing — never overwrite user edits) ─
-    const envPath = path.join(appDir, '.env.local');
-    if (!fs.existsSync(envPath)) {
-      const projectName = path.basename(projectRoot);
-      fs.writeFileSync(envPath, adapter.getEnvTemplate(projectName), 'utf-8');
-      logInfo(`Created .env.local with DATABASE_URL template`);
-    }
-
-    // ── Schema push ────────────────────────────────────────────────────
-    if (!adapter.requiresDatabaseUrl()) {
-      // SQLite: push is safe and instant — always run automatically
-      const pushSpinner = ora('Pushing schema to database…').start();
-      const pushOk = await runDbAction('push', {
-        appDir,
-        ormName: cfg.orm,
-        database: cfg.database,
-      });
-      if (pushOk) {
-        pushSpinner.succeed('Schema pushed to database');
-      } else {
-        pushSpinner.fail("Schema push failed — run 'codabra db push' manually");
-        allOk = false;
+      const adapter = getOrmAdapter(cfg.orm, cfg.database);
+      const ormConfigPath = adapter.getOrmConfigFilePath();
+      if (ormConfigPath) {
+        const ormConfigContent = adapter.generateOrmConfigFile()!;
+        fs.writeFileSync(path.join(appDir, ormConfigPath), ormConfigContent, 'utf-8');
+        logSuccess(`  ${ormConfigPath}`);
       }
-    } else {
-      logWarn(`Schema generated. Run 'codabra db push' after starting your database.`);
-      logWarn(`Make sure DATABASE_URL is set in ${path.relative(projectRoot, envPath)}`);
+
+      const envPath = path.join(appDir, '.env.local');
+      if (!fs.existsSync(envPath)) {
+        const projectName = path.basename(projectRoot);
+        fs.writeFileSync(envPath, adapter.getEnvTemplate(projectName), 'utf-8');
+        logInfo(`Created .env.local with DATABASE_URL template`);
+      }
+
+      if (!adapter.requiresDatabaseUrl()) {
+        const pushSpinner = ora('Pushing schema to database…').start();
+        const pushOk = await runDbAction('push', {
+          appDir,
+          ormName: cfg.orm,
+          database: cfg.database,
+        });
+        if (pushOk) {
+          pushSpinner.succeed('Schema pushed to database');
+        } else {
+          pushSpinner.fail("Schema push failed — run 'codabra db push' manually");
+          allOk = false;
+        }
+      } else {
+        logWarn(`Schema generated. Run 'codabra db push' after starting your database.`);
+        logWarn(`Make sure DATABASE_URL is set in ${path.relative(projectRoot, envPath)}`);
+      }
     }
   }
 

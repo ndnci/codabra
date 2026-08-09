@@ -63,41 +63,44 @@ export async function addProviderCommand(): Promise<void> {
 
   const provider = providerRegistry.find((p) => p.name === providerName)!.create();
 
-  // Choose ORM
-  const ormChoices = ormRegistry.map((o, idx) => ({
-    name: idx === 0 ? `${o.label} (recommended)` : o.label,
-    value: o.name,
-  }));
-  const ormName = await select({
-    message: 'Choose an ORM:',
-    choices: ormChoices,
-    default: ormRegistry[0]?.name,
-  });
+  let ormName = 'native';
+  let database = 'memory';
+  let persistenceLabel = 'Provider native';
+  if (provider.persistence === 'codabra-orm') {
+    const ormChoices = ormRegistry.map((o, idx) => ({
+      name: idx === 0 ? `${o.label} (recommended)` : o.label,
+      value: o.name,
+    }));
+    ormName = await select({
+      message: 'Choose an ORM:',
+      choices: ormChoices,
+      default: ormRegistry[0]?.name,
+    });
 
-  // Choose database
-  const selectedOrm = ormRegistry.find((o) => o.name === ormName)!;
-  const dbChoices = selectedOrm.supportedDatabases.map((d, idx) => ({
-    name: idx === 0 ? `${d.label} (default)` : d.label,
-    value: d.name,
-  }));
-  const database = await select({
-    message: 'Choose a database:',
-    choices: dbChoices,
-    default: selectedOrm.defaultDatabase,
-  });
+    const selectedOrm = ormRegistry.find((o) => o.name === ormName)!;
+    const dbChoices = selectedOrm.supportedDatabases.map((d, idx) => ({
+      name: idx === 0 ? `${d.label} (default)` : d.label,
+      value: d.name,
+    }));
+    database = await select({
+      message: 'Choose a database:',
+      choices: dbChoices,
+      default: selectedOrm.defaultDatabase,
+    });
+    persistenceLabel = `${selectedOrm.label} / ${selectedOrm.supportedDatabases.find((d) => d.name === database)?.label ?? database}`;
+  }
 
   // Confirm
   console.log('');
   console.log(chalk.bold('Summary:'));
   console.log(`  Provider: ${chalk.cyan(provider.label)}`);
-  console.log(`  ORM:      ${chalk.cyan(selectedOrm.label)}`);
-  console.log(
-    `  Database: ${chalk.cyan(selectedOrm.supportedDatabases.find((d) => d.name === database)?.label ?? database)}`,
-  );
+  console.log(`  Storage:  ${chalk.cyan(persistenceLabel)}`);
   console.log('');
 
   // Check Docker availability if the chosen database requires it
-  await ensureDockerIfNeeded(database, confirm);
+  if (provider.persistence === 'codabra-orm') {
+    await ensureDockerIfNeeded(database, confirm);
+  }
 
   const confirmed = await confirm({ message: 'Add this provider?', default: true });
   if (!confirmed) {
@@ -129,9 +132,11 @@ export async function addProviderCommand(): Promise<void> {
   }
 
   // ── Inject ORM deps ────────────────────────
-  const depsAdded = injectOrmDeps(appDir, ormName, database);
-  if (depsAdded) {
-    logInfo('ORM dependencies injected into app package.json');
+  if (provider.persistence === 'codabra-orm') {
+    const depsAdded = injectOrmDeps(appDir, ormName, database);
+    if (depsAdded) {
+      logInfo('ORM dependencies injected into app package.json');
+    }
   }
 
   // ── pnpm install ───────────────────────────

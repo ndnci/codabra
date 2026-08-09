@@ -27,9 +27,12 @@ export function findAppDir(startDir: string = process.cwd(), provider = 'nextjs'
     const projectRoot = path.dirname(configDir);
     const appsDir = path.join(projectRoot, 'apps', provider);
     if (fs.existsSync(appsDir)) return appsDir;
-    // Fallback: apps/web
-    const webDir = path.join(projectRoot, 'apps', 'web');
-    if (fs.existsSync(webDir)) return webDir;
+    // Backward compatibility for projects created before apps/nextjs became the convention.
+    if (provider === 'nextjs') {
+      const webDir = path.join(projectRoot, 'apps', 'web');
+      if (fs.existsSync(webDir)) return webDir;
+    }
+    return appsDir;
   }
   // Last resort: cwd
   return startDir;

@@ -9,6 +9,8 @@ export class SymfonyProvider implements Provider {
   readonly label = 'Symfony 7.4 LTS';
   readonly initCommand =
     'composer create-project symfony/skeleton:"7.4.*" . && composer require webapp';
+  readonly persistence = 'provider-native' as const;
+  readonly port = 8000;
 
   async generate(config: ConfigSet, appDir: string): Promise<CompilerResult> {
     return generateToDirectory(config, appDir, new SymfonyRenderer());

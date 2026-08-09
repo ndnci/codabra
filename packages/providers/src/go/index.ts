@@ -8,6 +8,8 @@ export class GoProvider implements Provider {
   readonly name = 'go';
   readonly label = 'Go 1.23 (net/http)';
   readonly initCommand = 'go mod init codabra-app';
+  readonly persistence = 'provider-native' as const;
+  readonly port = 8080;
 
   async generate(config: ConfigSet, appDir: string): Promise<CompilerResult> {
     return generateToDirectory(config, appDir, new GoRenderer());

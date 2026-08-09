@@ -1,8 +1,9 @@
-import { spawn, execSync } from 'child_process';
+import { execSync } from 'child_process';
 import * as path from 'path';
 import { generateCommand, readProviderConfigs } from './generate';
 import { findConfigDir, findAppDir, logInfo, logError, logSuccess, logWarn } from '../utils';
 import { hasDockerDevServices } from '../docker';
+import { getProvider } from '@codabra/providers';
 
 export interface DevOptions {
   /** Run the dev server for this specific provider (defaults to first in codabra.json) */
@@ -75,18 +76,6 @@ export async function devCommand(opts: DevOptions = {}): Promise<void> {
 
   logSuccess(`Starting ${cfg.provider} dev server on http://localhost:${port} …`);
 
-  const child = spawn('npx', ['next', 'dev', '--port', port], {
-    cwd: appDir,
-    stdio: 'inherit',
-    shell: true,
-  });
-
-  child.on('error', (err) => {
-    logError(`Failed to start dev server: ${err.message}`);
-    process.exit(1);
-  });
-
-  // Forward SIGINT / SIGTERM
-  process.on('SIGINT', () => child.kill('SIGINT'));
-  process.on('SIGTERM', () => child.kill('SIGTERM'));
+  const provider = getProvider(cfg.provider).create();
+  await provider.startDev(appDir, { port });
 }
