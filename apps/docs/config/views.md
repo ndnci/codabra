@@ -4,17 +4,17 @@ Views define your UI declaratively — no HTML, no CSS classes.
 
 ```json title="config/views/LoginPage.json"
 {
-    "name": "LoginPage",
-    "path": "/login",
-    "root": {
-        "type": "form",
-        "fields": [
-            { "type": "heading", "label": "Sign in" },
-            { "type": "email", "id": "email", "label": "Email" },
-            { "type": "password", "id": "password", "label": "Password" },
-            { "type": "button", "label": "Login" }
-        ]
-    }
+  "name": "LoginPage",
+  "path": "/login",
+  "root": {
+    "type": "form",
+    "fields": [
+      { "type": "heading", "label": "Sign in" },
+      { "type": "email", "id": "email", "label": "Email" },
+      { "type": "password", "id": "password", "label": "Password" },
+      { "type": "button", "label": "Login" }
+    ]
+  }
 }
 ```
 
@@ -40,22 +40,22 @@ Views define your UI declaratively — no HTML, no CSS classes.
 
 ```json
 {
-    "name": "UserList",
-    "path": "/users",
-    "root": {
-        "type": "list",
-        "model": "User"
-    }
+  "name": "UserList",
+  "path": "/users",
+  "root": {
+    "type": "list",
+    "model": "User"
+  }
 }
 ```
 
-::: tip Auto-capitalisation
-Model refs are **automatically capitalised** — `"model": "users"` is treated the same as `"model": "Users"`.
-:::
+::: tip Auto-capitalisation Model refs are **automatically capitalised** —
+`"model": "users"` is treated the same as `"model": "Users"`. :::
 
 ## Flex layout
 
-The `flex` type generates a `<div style={ { display: 'flex', ... } }>`. Supported props:
+The `flex` type generates a `<div style={ { display: 'flex', ... } }>`.
+Supported props:
 
 | Prop             | Type                                                                        | Default        |
 | ---------------- | --------------------------------------------------------------------------- | -------------- |
@@ -66,21 +66,21 @@ The `flex` type generates a `<div style={ { display: 'flex', ... } }>`. Supporte
 
 ```json
 {
-    "name": "Dashboard",
-    "path": "/dashboard",
-    "root": {
-        "type": "flex",
-        "props": {
-            "direction": "row",
-            "alignItems": "center",
-            "justifyContent": "space-between",
-            "gap": 16
-        },
-        "children": [
-            { "type": "heading", "label": "Dashboard" },
-            { "type": "button", "label": "New" }
-        ]
-    }
+  "name": "Dashboard",
+  "path": "/dashboard",
+  "root": {
+    "type": "flex",
+    "props": {
+      "direction": "row",
+      "alignItems": "center",
+      "justifyContent": "space-between",
+      "gap": 16
+    },
+    "children": [
+      { "type": "heading", "label": "Dashboard" },
+      { "type": "button", "label": "New" }
+    ]
+  }
 }
 ```
 
@@ -88,16 +88,16 @@ Generated output:
 
 ```tsx
 <div
-    style={ {
-        display: "flex",
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "16px",
-    } }
+  style={{
+    display: 'flex',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '16px',
+  }}
 >
-    <h1>Dashboard</h1>
-    <button type="submit">New</button>
+  <h1>Dashboard</h1>
+  <button type="submit">New</button>
 </div>
 ```
 

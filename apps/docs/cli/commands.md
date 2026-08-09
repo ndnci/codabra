@@ -4,7 +4,8 @@ The `codabra` CLI is the main entry point for generating and running your app.
 
 ## `codabra generate`
 
-Generate application files from your config. By default, generates for **all** providers configured in `codabra.json`.
+Generate application files from your config. By default, generates for **all**
+providers configured in `codabra.json`.
 
 ```bash
 codabra generate [options]
@@ -53,7 +54,8 @@ codabra dev [options]
 | `-a, --app-dir <path>`  | auto-detect             | Path to target app           |
 | `--port <port>`         | `3000`                  | Dev server port              |
 
-If multiple providers are configured and `--provider` is omitted, the first one in `codabra.json` is used and a warning is shown.
+If multiple providers are configured and `--provider` is omitted, the first one
+in `codabra.json` is used and a warning is shown.
 
 ## `codabra build`
 
@@ -71,7 +73,8 @@ codabra build [options]
 
 ## `codabra upgrade`
 
-Upgrade `@ndnci/codabra` to the latest matching version and regenerate application files.
+Upgrade `@ndnci/codabra` to the latest matching version and regenerate
+application files.
 
 ```bash
 codabra upgrade [options]
@@ -83,7 +86,8 @@ codabra upgrade [options]
 
 ### How dist-tags work
 
-The upgrade command reads the current version spec from your root `package.json` and infers the appropriate dist-tag:
+The upgrade command reads the current version spec from your root `package.json`
+and infers the appropriate dist-tag:
 
 | Current spec    | Resolved dist-tag |
 | --------------- | ----------------- |
@@ -94,7 +98,8 @@ The upgrade command reads the current version spec from your root `package.json`
 | `0.3.0-alpha.4` | `alpha`           |
 | `0.2.1`         | `latest`          |
 
-If the npm registry is unreachable, the command falls back to re-running `generate` with the installed version.
+If the npm registry is unreachable, the command falls back to re-running
+`generate` with the installed version.
 
 ### Examples
 
@@ -111,7 +116,8 @@ codabra upgrade --version 0.5.0-alpha.2
 
 ## `codabra db`
 
-Manage the database lifecycle — push schemas, generate migration files, and apply them.
+Manage the database lifecycle — push schemas, generate migration files, and
+apply them.
 
 ```bash
 codabra db <action> [options]
@@ -119,32 +125,36 @@ codabra db <action> [options]
 
 ### `codabra db push`
 
-Push the current ORM schema directly to the database. The recommended workflow for development — no migration files are created.
+Push the current ORM schema directly to the database. The recommended workflow
+for development — no migration files are created.
 
-- **Drizzle + SQLite**: runs automatically after every `codabra generate` (safe, instant).
-- **Drizzle + PostgreSQL / MySQL**: reads `DATABASE_URL` from `.env.local`, then runs `drizzle-kit push`.
+- **Drizzle + SQLite**: runs automatically after every `codabra generate` (safe,
+  instant).
+- **Drizzle + PostgreSQL / MySQL**: reads `DATABASE_URL` from `.env.local`, then
+  runs `drizzle-kit push`.
 - **Prisma (any database)**: runs `prisma generate && prisma db push`.
 
 ```bash
 codabra db push [options]
 ```
 
-| Option                  | Default  | Description                        |
-| ----------------------- | -------- | ---------------------------------- |
-| `-p, --provider <name>` | _(all)_  | Only run for this provider         |
+| Option                  | Default | Description                |
+| ----------------------- | ------- | -------------------------- |
+| `-p, --provider <name>` | _(all)_ | Only run for this provider |
 
 ### `codabra db generate`
 
-Generate versioned migration files without applying them. Use this for production-ready migration workflows.
+Generate versioned migration files without applying them. Use this for
+production-ready migration workflows.
 
 ```bash
 codabra db generate [options]
 ```
 
-| Option                  | Default        | Description                        |
-| ----------------------- | -------------- | ---------------------------------- |
-| `-p, --provider <name>` | _(all)_        | Only run for this provider         |
-| `-n, --name <name>`     | `"migration"`  | Migration name (Drizzle / Prisma)  |
+| Option                  | Default       | Description                       |
+| ----------------------- | ------------- | --------------------------------- |
+| `-p, --provider <name>` | _(all)_       | Only run for this provider        |
+| `-n, --name <name>`     | `"migration"` | Migration name (Drizzle / Prisma) |
 
 ### `codabra db migrate`
 
@@ -157,18 +167,21 @@ Apply pending migration files to the database.
 codabra db migrate [options]
 ```
 
-| Option                  | Default  | Description                        |
-| ----------------------- | -------- | ---------------------------------- |
-| `-p, --provider <name>` | _(all)_  | Only run for this provider         |
+| Option                  | Default | Description                |
+| ----------------------- | ------- | -------------------------- |
+| `-p, --provider <name>` | _(all)_ | Only run for this provider |
 
 ### How `DATABASE_URL` is resolved
 
-For databases that require a connection string (PostgreSQL, MySQL), the commands look for `DATABASE_URL` in this order:
+For databases that require a connection string (PostgreSQL, MySQL), the commands
+look for `DATABASE_URL` in this order:
 
 1. The current environment (`process.env.DATABASE_URL`)
 2. The `.env.local` file in the app directory
 
-If neither is set, the command warns and exits without running. The `.env.local` file is created automatically by `codabra generate` if it does not exist, with a pre-filled value matching the Docker dev service credentials.
+If neither is set, the command warns and exits without running. The `.env.local`
+file is created automatically by `codabra generate` if it does not exist, with a
+pre-filled value matching the Docker dev service credentials.
 
 ### Examples
 
@@ -188,7 +201,8 @@ codabra db migrate
 
 ## `codabra add-provider`
 
-Add a new framework provider to an existing Codabra project. This command is interactive — it prompts you to choose a provider, ORM, and database, then:
+Add a new framework provider to an existing Codabra project. This command is
+interactive — it prompts you to choose a provider, ORM, and database, then:
 
 1. Updates `codabra.json` with the new provider entry
 2. Initialises the framework app inside `apps/<provider>/`
@@ -234,4 +248,5 @@ Prompts:
 3. Database selection
 4. Confirmation
 
-Then scaffolds a full Turborepo monorepo with the chosen provider configured in `codabra.json`.
+Then scaffolds a full Turborepo monorepo with the chosen provider configured in
+`codabra.json`.

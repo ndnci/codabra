@@ -27,15 +27,16 @@
 
 ## What is Codabra?
 
-**Codabra** is a configuration-driven application generator. Instead of hand-writing
-boilerplate for models, routes, and views, you describe your app in JSON/TS config
-files and Codabra compiles them into real, framework-native code:
+**Codabra** is a configuration-driven application generator. Instead of
+hand-writing boilerplate for models, routes, and views, you describe your app in
+JSON/TS config files and Codabra compiles them into real, framework-native code:
 
 - **Generate** models, routes, and views from declarative config
 - **Validate** config files before generating anything
 - **Dev** — generate + start your app's dev server in one command
 - **Build** — generate + run your app's production build
-- **Providers** — pluggable code generators per framework (Next.js today, more planned)
+- **Providers** — pluggable code generators per framework (Next.js today, more
+  planned)
 - **Database lifecycle** — push, generate, and migrate your schema
 
 ---
@@ -93,26 +94,29 @@ codabra db migrate     # Apply pending migrations
 codabra create [name]  # Scaffold a new Codabra project
 ```
 
-| Command                | Description                                      |
-| ----------------------- | ------------------------------------------------- |
-| `codabra generate` (`g`) | Generate application files from your config       |
-| `codabra validate` (`v`) | Validate config files without generating          |
-| `codabra dev`            | Generate + start the development server           |
-| `codabra build`          | Generate + run the production build                |
-| `codabra upgrade`        | Upgrade the CLI and regenerate application files   |
-| `codabra add-provider`   | Add a new provider to an existing project          |
-| `codabra db push`        | Push the schema directly to the database           |
-| `codabra db generate`    | Generate versioned migration files                 |
-| `codabra db migrate`     | Apply pending migration files                       |
-| `codabra create [name]`  | Scaffold a new Codabra project                      |
+| Command                  | Description                                      |
+| ------------------------ | ------------------------------------------------ |
+| `codabra generate` (`g`) | Generate application files from your config      |
+| `codabra validate` (`v`) | Validate config files without generating         |
+| `codabra dev`            | Generate + start the development server          |
+| `codabra build`          | Generate + run the production build              |
+| `codabra upgrade`        | Upgrade the CLI and regenerate application files |
+| `codabra add-provider`   | Add a new provider to an existing project        |
+| `codabra db push`        | Push the schema directly to the database         |
+| `codabra db generate`    | Generate versioned migration files               |
+| `codabra db migrate`     | Apply pending migration files                    |
+| `codabra create [name]`  | Scaffold a new Codabra project                   |
 
 ---
 
 ## Architecture
 
-- **core** — Config loading, parsing, validation, compilation (no framework coupling)
-- **providers** — Framework-specific code generators (Next.js, future: Remix, Nuxt…)
-- **cli** — Orchestrates everything; exposes the `codabra` and `create-codabra` commands
+- **core** — Config loading, parsing, validation, compilation (no framework
+  coupling)
+- **providers** — Framework-specific code generators (Next.js, future: Remix,
+  Nuxt…)
+- **cli** — Orchestrates everything; exposes the `codabra` and `create-codabra`
+  commands
 
 Only `@ndnci/codabra` (the CLI) is published to npm — `core` and `providers` are
 bundled into it at build time.
@@ -121,5 +125,4 @@ bundled into it at build time.
 
 ## License
 
-Codabra is source-available under the [Elastic License 2.0](LICENSE).
-</content>
+Codabra is source-available under the [Elastic License 2.0](LICENSE). </content>

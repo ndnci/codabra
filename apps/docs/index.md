@@ -45,8 +45,7 @@ features:
   - icon: 🔐
     title: Voters
     details:
-      Authorization rules attached directly to routes, enforced at compile
-      time.
+      Authorization rules attached directly to routes, enforced at compile time.
 
   - icon: 🧩
     title: Providers & ORMs

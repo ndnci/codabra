@@ -1,35 +1,39 @@
 # Config Overview
 
-All Codabra configuration lives inside a `/config` directory at your project root, and a `codabra.json` file that declares your providers.
+All Codabra configuration lives inside a `/config` directory at your project
+root, and a `codabra.json` file that declares your providers.
 
 ## `codabra.json`
 
-The `codabra.json` file at your project root defines which providers (frameworks), ORMs, and databases are active. It supports multiple providers in a single project.
+The `codabra.json` file at your project root defines which providers
+(frameworks), ORMs, and databases are active. It supports multiple providers in
+a single project.
 
 ```json
 {
-    "$schema": "./.codabra/schemas/codabra.schema.json",
-    "providers": [
-        {
-            "provider": "nextjs",
-            "orm": "drizzle",
-            "database": "sqlite"
-        }
-    ]
+  "$schema": "./.codabra/schemas/codabra.schema.json",
+  "providers": [
+    {
+      "provider": "nextjs",
+      "orm": "drizzle",
+      "database": "sqlite"
+    }
+  ]
 }
 ```
 
 ### Multiple providers
 
-You can configure several providers in the same project — each runs in its own `apps/<provider>/` directory and shares the same `config/` files:
+You can configure several providers in the same project — each runs in its own
+`apps/<provider>/` directory and shares the same `config/` files:
 
 ```json
 {
-    "$schema": "./.codabra/schemas/codabra.schema.json",
-    "providers": [
-        { "provider": "nextjs", "orm": "drizzle", "database": "sqlite" },
-        { "provider": "vuejs", "orm": "prisma", "database": "postgresql" }
-    ]
+  "$schema": "./.codabra/schemas/codabra.schema.json",
+  "providers": [
+    { "provider": "nextjs", "orm": "drizzle", "database": "sqlite" },
+    { "provider": "vuejs", "orm": "prisma", "database": "postgresql" }
+  ]
 }
 ```
 
@@ -67,7 +71,8 @@ Coming soon: TypeScript (`.ts`) and YAML (`.yaml`).
 
 ## Nesting
 
-Files can be nested in sub-folders for organisation. The folder name may be used as a path prefix for routes:
+Files can be nested in sub-folders for organisation. The folder name may be used
+as a path prefix for routes:
 
 ```
 config/routes/
@@ -82,8 +87,8 @@ Route files can contain a single object or an array of route objects:
 
 ```json
 [
-    { "method": "GET", "path": "/api/articles" },
-    { "method": "POST", "path": "/api/articles" }
+  { "method": "GET", "path": "/api/articles" },
+  { "method": "POST", "path": "/api/articles" }
 ]
 ```
 

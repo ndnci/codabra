@@ -30,7 +30,8 @@ Future versions (v17, v18…) will be added without breaking existing projects.
 
 ## ORM & database integration
 
-Codabra supports multiple ORMs and databases. Both are chosen independently during project creation:
+Codabra supports multiple ORMs and databases. Both are chosen independently
+during project creation:
 
 ```bash
 npx create-codabra@latest my-app
@@ -38,8 +39,7 @@ npx create-codabra@latest my-app
 # → Choose a database:  SQLite (default) / PostgreSQL / MySQL
 ```
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
+import Tabs from '@theme/Tabs'; import TabItem from '@theme/TabItem';
 
 <Tabs>
   <TabItem value="drizzle-sqlite" label="Drizzle + SQLite" default>

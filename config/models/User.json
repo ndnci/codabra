@@ -1,9 +1,9 @@
 {
-    "$schema": "../../.codabra/schemas/model.schema.json",
-    "name": "User",
-    "fields": {
-        "email": "string",
-        "name": "string",
-        "createdAt": "date_now"
-    }
+  "$schema": "../../.codabra/schemas/model.schema.json",
+  "name": "User",
+  "fields": {
+    "email": "string",
+    "name": "string",
+    "createdAt": "date_now"
+  }
 }

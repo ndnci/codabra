@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+.turbo
+.next
+.vitepress/cache
+.vitepress/dist
+**/.vitepress/.temp/**
+*.lock
+pnpm-lock.yaml
+TODO.md
+packages/cli/schemas

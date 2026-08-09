@@ -1,12 +1,12 @@
 {
-    "$schema": "../../.codabra/schemas/view.schema.json",
-    "name": "UserListPage",
-    "path": "/users",
-    "root": {
-        "type": "container",
-        "children": [
-            { "type": "heading", "label": "Users" },
-            { "type": "table", "model": "User" }
-        ]
-    }
+  "$schema": "../../.codabra/schemas/view.schema.json",
+  "name": "UserListPage",
+  "path": "/users",
+  "root": {
+    "type": "container",
+    "children": [
+      { "type": "heading", "label": "Users" },
+      { "type": "table", "model": "User" }
+    ]
+  }
 }

@@ -14,12 +14,12 @@ Edit `config/models/User.json`:
 
 ```json
 {
-    "name": "User",
-    "fields": {
-        "email": "string",
-        "name": "string",
-        "createdAt": "date_now"
-    }
+  "name": "User",
+  "fields": {
+    "email": "string",
+    "name": "string",
+    "createdAt": "date_now"
+  }
 }
 ```
 
@@ -29,12 +29,22 @@ Edit `config/routes/Users.json`:
 
 ```json
 {
-    "routes": [
-        { "method": "GET", "path": "/api/users", "response": "User[]" },
-        { "method": "POST", "path": "/api/users", "body": { "email": "string", "name": "string" }, "response": "User" },
-        { "method": "GET", "path": "/api/users/:id", "params": { "id": "uuid" }, "response": "User" },
-        { "method": "DELETE", "path": "/api/users/:id", "params": { "id": "uuid" } }
-    ]
+  "routes": [
+    { "method": "GET", "path": "/api/users", "response": "User[]" },
+    {
+      "method": "POST",
+      "path": "/api/users",
+      "body": { "email": "string", "name": "string" },
+      "response": "User"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/:id",
+      "params": { "id": "uuid" },
+      "response": "User"
+    },
+    { "method": "DELETE", "path": "/api/users/:id", "params": { "id": "uuid" } }
+  ]
 }
 ```
 
@@ -44,16 +54,16 @@ Edit `config/views/LoginPage.json`:
 
 ```json
 {
-    "name": "LoginPage",
-    "path": "/login",
-    "root": {
-        "type": "form",
-        "fields": [
-            { "type": "input", "id": "email", "label": "Email" },
-            { "type": "input", "id": "password", "label": "Password" },
-            { "type": "button", "label": "Login" }
-        ]
-    }
+  "name": "LoginPage",
+  "path": "/login",
+  "root": {
+    "type": "form",
+    "fields": [
+      { "type": "input", "id": "email", "label": "Email" },
+      { "type": "input", "id": "password", "label": "Password" },
+      { "type": "button", "label": "Login" }
+    ]
+  }
 }
 ```
 

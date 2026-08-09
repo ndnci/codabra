@@ -1,6 +1,7 @@
 # Contributing Overview
 
-Thank you for your interest in contributing to Codabra! This guide covers the monorepo structure, development setup, and how to add new capabilities.
+Thank you for your interest in contributing to Codabra! This guide covers the
+monorepo structure, development setup, and how to add new capabilities.
 
 ## Monorepo structure
 
@@ -60,7 +61,10 @@ node packages/cli/bin/create-codabra.js my-new-project
 
 ## Key design principles
 
-- **OrmAdapter** — new ORMs plug in via the Strategy Pattern (`packages/core/src/orm/`)
-- **Provider** — new frameworks plug in via the Provider interface (`packages/providers/src/types.ts`)
-- **Parsers are pure functions** — each `generate*` function takes config → returns a string
+- **OrmAdapter** — new ORMs plug in via the Strategy Pattern
+  (`packages/core/src/orm/`)
+- **Provider** — new frameworks plug in via the Provider interface
+  (`packages/providers/src/types.ts`)
+- **Parsers are pure functions** — each `generate*` function takes config →
+  returns a string
 - **No side effects in parsers** — file I/O is handled only by the Compiler

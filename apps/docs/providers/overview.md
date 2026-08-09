@@ -1,14 +1,15 @@
 # Providers Overview
 
-Providers are framework adapters. They take a compiled config set and generate framework-specific code.
+Providers are framework adapters. They take a compiled config set and generate
+framework-specific code.
 
 ## Available providers
 
-| Name     | Status     | Version                      |
-| -------- | ---------- | ---------------------------- |
+| Name     | Status     | Version                       |
+| -------- | ---------- | ----------------------------- |
 | `nextjs` | ✅ MVP     | v16 (App Router, Next.js 16+) |
-| `remix`  | 🔜 Planned | —                            |
-| `nuxt`   | 🔜 Planned | —                            |
+| `remix`  | 🔜 Planned | —                             |
+| `nuxt`   | 🔜 Planned | —                             |
 
 ## Provider contract
 
@@ -16,13 +17,13 @@ Every provider must implement:
 
 ```typescript
 interface Provider {
-    name: string; // "nextjs"
-    label: string; // "Next.js (App Router)"
-    initCommand: string; // "npx create-next-app@latest . ..."
+  name: string; // "nextjs"
+  label: string; // "Next.js (App Router)"
+  initCommand: string; // "npx create-next-app@latest . ..."
 
-    generate(config: ConfigSet, appDir: string): Promise<CompilerResult>;
-    startDev(appDir: string): Promise<void>;
-    runBuild(appDir: string): Promise<void>;
+  generate(config: ConfigSet, appDir: string): Promise<CompilerResult>;
+  startDev(appDir: string): Promise<void>;
+  runBuild(appDir: string): Promise<void>;
 }
 ```
 

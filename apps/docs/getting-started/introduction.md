@@ -14,7 +14,8 @@ Write JSON config files — Codabra compiles them into real applications.
                                      drizzle/schema.ts  (or prisma/schema.prisma)
 ```
 
-Codabra does **not** replace frameworks. It generates code that runs inside them.
+Codabra does **not** replace frameworks. It generates code that runs inside
+them.
 
 ## Core concepts
 
