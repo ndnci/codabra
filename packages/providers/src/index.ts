@@ -7,6 +7,8 @@ export { NodeExpressProvider, nodeRegistryEntry } from './node';
 export { NodeExpressRenderer } from './node/renderer';
 export { PurePhpProvider, phpRegistryEntry } from './php';
 export { PurePhpRenderer } from './php/renderer';
+export { GoProvider, goRegistryEntry } from './go';
+export { GoRenderer } from './go/renderer';
 
 // ─────────────────────────────────────────────
 // Provider registry
@@ -14,6 +16,7 @@ export { PurePhpRenderer } from './php/renderer';
 import { nextjsRegistryEntry } from './nextjs';
 import { nodeRegistryEntry } from './node';
 import { phpRegistryEntry } from './php';
+import { goRegistryEntry } from './go';
 import type { ProviderRegistryEntry } from './types';
 
 /**
@@ -25,6 +28,7 @@ export const providerRegistry: ProviderRegistryEntry[] = [
   nextjsRegistryEntry,
   nodeRegistryEntry,
   phpRegistryEntry,
+  goRegistryEntry,
 ];
 
 /**
