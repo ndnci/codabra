@@ -3,6 +3,7 @@ export type { Provider, ProviderRegistryEntry } from './types';
 // Next.js provider
 export { NextjsProviderV16, createNextjsProvider, nextjsVersions } from './nextjs/v16';
 export { nextjsRegistryEntry } from './nextjs';
+export { NextjsRenderer } from './nextjs/renderer';
 export { NodeExpressProvider, nodeRegistryEntry } from './node';
 export { NodeExpressRenderer } from './node/renderer';
 export { PurePhpProvider, phpRegistryEntry } from './php';

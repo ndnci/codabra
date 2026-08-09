@@ -253,16 +253,14 @@ export function generateNextRouteFile(
 
     // Function signature
     const paramArg = hasDynamic
-      ? `{ params }: { params: { ${dynamicParams.map((p) => `${p}: string`).join('; ')} } }`
+      ? `{ params }: { params: Promise<{ ${dynamicParams.map((p) => `${p}: string`).join('; ')} }> }`
       : '';
     const fnArgs = hasDynamic ? `_req: NextRequest, ${paramArg}` : `_req: NextRequest`;
     lines.push(`export async function ${method}(${fnArgs}) {`);
 
     // Extract dynamic params
     if (hasDynamic) {
-      for (const param of dynamicParams) {
-        lines.push(`  const ${param} = params.${param};`);
-      }
+      lines.push(`  const { ${dynamicParams.join(', ')} } = await params;`);
     }
 
     // Auth check

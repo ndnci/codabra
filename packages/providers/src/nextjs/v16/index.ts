@@ -1,7 +1,8 @@
 import { execSync } from 'child_process';
 import type { Provider } from '../../types';
 import type { ConfigSet, CompilerResult } from '@codabra/core';
-import { Compiler } from '@codabra/core';
+import { generateToDirectory } from '../../shared/generate';
+import { NextjsRenderer } from '../renderer';
 
 /**
  * Next.js provider — v16 (App Router, Next.js 16.2.3).
@@ -22,13 +23,7 @@ export class NextjsProviderV16 implements Provider {
     appDir: string,
     options?: { orm?: string; database?: string },
   ): Promise<CompilerResult> {
-    const compiler = new Compiler({
-      appDir,
-      strict: false,
-      orm: options?.orm ?? 'drizzle',
-      database: options?.database ?? 'sqlite',
-    });
-    return compiler.compile(config);
+    return generateToDirectory(config, appDir, new NextjsRenderer(), options);
   }
 
   async startDev(appDir: string): Promise<void> {
