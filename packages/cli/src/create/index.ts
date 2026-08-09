@@ -8,7 +8,7 @@ const bundledSchemasDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../schemas',
 );
-import { select, input, confirm } from '@inquirer/prompts';
+import { select, input, confirm, checkbox } from '@inquirer/prompts';
 import chalk from 'chalk';
 import ora from 'ora';
 import { providerRegistry } from '@codabra/providers';
@@ -200,6 +200,7 @@ function createCodabraJson(
   providerName: string,
   ormName: string,
   database: string,
+  features: string[],
 ): void {
   writeFile(
     path.join(projectDir, 'codabra.json'),
@@ -207,6 +208,7 @@ function createCodabraJson(
       {
         $schema: './.codabra/schemas/codabra.schema.json',
         providers: [{ provider: providerName, orm: ormName, database }],
+        features,
       },
       null,
       2,
@@ -303,12 +305,22 @@ export async function main(projectName?: string): Promise<void> {
     await ensureDockerIfNeeded(database, confirm);
   }
 
+  const features = await checkbox({
+    message: 'Choose reusable features (optional):',
+    choices: [
+      { name: 'Authentication domain kit', value: 'auth' },
+      { name: 'Admin API (includes auth)', value: 'admin' },
+      { name: 'Comments CRUD', value: 'comments' },
+    ],
+  });
+
   // Confirm
   console.log('');
   console.log(chalk.bold('Project summary:'));
   console.log(`  Name:     ${chalk.cyan(projectName)}`);
   console.log(`  Provider: ${chalk.cyan(provider.label)}`);
   console.log(`  Storage:  ${chalk.cyan(persistenceLabel)}`);
+  console.log(`  Features: ${chalk.cyan(features.length > 0 ? features.join(', ') : 'none')}`);
   console.log('');
 
   const confirmed = await confirm({ message: 'Create project?', default: true });
@@ -334,7 +346,7 @@ export async function main(projectName?: string): Promise<void> {
   createPnpmWorkspace(projectDir);
   createGitIgnore(projectDir);
   writeInitialSchemas(projectDir);
-  createCodabraJson(projectDir, providerName, ormName, database);
+  createCodabraJson(projectDir, providerName, ormName, database, features);
   createVscodeSettings(projectDir);
   generateDockerConfig(projectDir, projectName, [
     { provider: providerName, orm: ormName, database },

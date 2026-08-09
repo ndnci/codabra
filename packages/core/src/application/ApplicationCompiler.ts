@@ -9,6 +9,7 @@ import {
   type ApplicationModel,
   type EndpointOperation,
 } from '../domain/application';
+import { expandBuiltInFeatures } from '../features/BuiltInFeatures';
 
 export interface ApplicationCompilation {
   application?: ApplicationDefinition;
@@ -108,18 +109,20 @@ function compileEndpoint(route: RouteDefinition, models: ApplicationModel[]): Ap
 /** Application service that translates configuration into the canonical domain model. */
 export class ApplicationCompiler {
   compile(config: ConfigSet): ApplicationCompilation {
-    const errors = formatValidationErrors(config);
+    const expanded = expandBuiltInFeatures(config);
+    const errors = formatValidationErrors(expanded);
     if (errors.length > 0) return { errors, warnings: [] };
 
-    const models = config.models.map(compileModel);
+    const models = expanded.models.map(compileModel);
     return {
       application: {
+        features: expanded.features ?? [],
         models,
-        endpoints: config.routes.map((route) => compileEndpoint(route, models)),
-        views: config.views,
-        functions: config.functions,
-        events: config.events,
-        voters: config.voters,
+        endpoints: expanded.routes.map((route) => compileEndpoint(route, models)),
+        views: expanded.views,
+        functions: expanded.functions,
+        events: expanded.events,
+        voters: expanded.voters,
       },
       errors: [],
       warnings: [],

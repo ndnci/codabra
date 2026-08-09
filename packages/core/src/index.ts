@@ -23,6 +23,7 @@ export type {
   VoterDefinition,
   VoterRule,
   VoterCondition,
+  BuiltInFeatureName,
 } from './types';
 
 // Canonical application domain and target rendering ports
@@ -45,6 +46,7 @@ export type {
   RenderResult,
   TargetRenderer,
 } from './ports/TargetRenderer';
+export { expandBuiltInFeatures } from './features/BuiltInFeatures';
 
 // Loader
 export type { ConfigLoader } from './loader/ConfigLoader';

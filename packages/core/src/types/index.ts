@@ -212,4 +212,8 @@ export interface ConfigSet {
   functions: FunctionDefinition[];
   events: EventDefinition[];
   voters: VoterDefinition[];
+  /** Reusable domain kits expanded before validation and rendering. */
+  features?: BuiltInFeatureName[];
 }
+
+export type BuiltInFeatureName = 'auth' | 'admin' | 'comments';

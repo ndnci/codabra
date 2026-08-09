@@ -8,6 +8,12 @@
   "additionalProperties": false,
   "properties": {
     "$schema": { "type": "string" },
+    "features": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "enum": ["auth", "admin", "comments"] },
+      "description": "Reusable domain kits expanded for every configured target."
+    },
     "providers": {
       "type": "array",
       "minItems": 1,

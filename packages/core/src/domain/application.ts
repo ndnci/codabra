@@ -57,6 +57,7 @@ export interface ApplicationEndpoint {
  * Renderers consume this contract; configuration syntax never leaks into them.
  */
 export interface ApplicationDefinition {
+  features: string[];
   models: ApplicationModel[];
   endpoints: ApplicationEndpoint[];
   views: ViewDefinition[];

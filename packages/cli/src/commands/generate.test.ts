@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readProviderConfigs } from './generate';
+import { readProjectFeatures, readProviderConfigs } from './generate';
 
 const temporaryDirectories: string[] = [];
 
@@ -21,11 +21,12 @@ describe('readProviderConfigs', () => {
     fs.mkdirSync(nested, { recursive: true });
     fs.writeFileSync(
       path.join(root, 'codabra.json'),
-      JSON.stringify({ providers: [{ provider: 'node' }] }),
+      JSON.stringify({ providers: [{ provider: 'node' }], features: ['comments', 'invalid'] }),
     );
 
     expect(readProviderConfigs(nested)).toEqual([
       { provider: 'node', orm: 'native', database: 'memory' },
     ]);
+    expect(readProjectFeatures(nested)).toEqual(['comments']);
   });
 });

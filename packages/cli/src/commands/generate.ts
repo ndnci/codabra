@@ -5,6 +5,7 @@ import {
   buildDynamicViewSchema,
   getOrmAdapter,
   type ModelDefinition,
+  type BuiltInFeatureName,
 } from '@codabra/core';
 import { getProvider } from '@codabra/providers';
 import * as fs from 'fs';
@@ -29,6 +30,25 @@ export interface GenerateOptions {
   config?: string;
   /** Override app directory (only useful when a single provider is targeted) */
   appDir?: string;
+}
+
+const builtInFeatures = new Set(['auth', 'admin', 'comments']);
+
+export function readProjectFeatures(cwd: string): BuiltInFeatureName[] {
+  const configDir = findConfigDir(cwd);
+  const projectRoot = configDir ? path.dirname(configDir) : cwd;
+  const filePath = path.join(projectRoot, 'codabra.json');
+  if (!fs.existsSync(filePath)) return [];
+  try {
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
+    if (!Array.isArray(parsed.features)) return [];
+    return parsed.features.filter(
+      (feature): feature is BuiltInFeatureName =>
+        typeof feature === 'string' && builtInFeatures.has(feature),
+    );
+  } catch {
+    return [];
+  }
 }
 
 /** Reads the `providers` array from codabra.json */
@@ -201,6 +221,7 @@ export async function generateCommand(opts: GenerateOptions = {}): Promise<boole
   try {
     const spinner = ora('Loading config files…').start();
     config = await loader.load(configDir);
+    config.features = readProjectFeatures(cwd);
     spinner.succeed(
       `Loaded: ${config.models.length} models, ${config.routes.length} routes, ${config.views.length} views`,
     );
