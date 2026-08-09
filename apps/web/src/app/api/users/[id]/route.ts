@@ -3,8 +3,8 @@ import { db } from '@/lib/db';
 import { users } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
 
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
-  const id = params.id;
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const data = await db
     .select()
     .from(users)
@@ -14,8 +14,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   return NextResponse.json(data);
 }
 
-export async function PUT(_req: NextRequest, { params }: { params: { id: string } }) {
-  const id = params.id;
+export async function PUT(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const body = (await _req.json()) as Record<string, unknown>;
   const data = await db
     .update(users)
@@ -26,7 +26,8 @@ export async function PUT(_req: NextRequest, { params }: { params: { id: string 
   return NextResponse.json(data);
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
-  void params;
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  await db.delete(users).where(eq(users.id, id));
   return NextResponse.json({ success: true });
 }
