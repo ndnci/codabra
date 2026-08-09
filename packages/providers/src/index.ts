@@ -3,11 +3,14 @@ export type { Provider, ProviderRegistryEntry } from './types';
 // Next.js provider
 export { NextjsProviderV16, createNextjsProvider, nextjsVersions } from './nextjs/v16';
 export { nextjsRegistryEntry } from './nextjs';
+export { NodeExpressProvider, nodeRegistryEntry } from './node';
+export { NodeExpressRenderer } from './node/renderer';
 
 // ─────────────────────────────────────────────
 // Provider registry
 // ─────────────────────────────────────────────
 import { nextjsRegistryEntry } from './nextjs';
+import { nodeRegistryEntry } from './node';
 import type { ProviderRegistryEntry } from './types';
 
 /**
@@ -15,7 +18,7 @@ import type { ProviderRegistryEntry } from './types';
  * To add a new provider: create its package, implement the Provider interface,
  * register a ProviderRegistryEntry here.
  */
-export const providerRegistry: ProviderRegistryEntry[] = [nextjsRegistryEntry];
+export const providerRegistry: ProviderRegistryEntry[] = [nextjsRegistryEntry, nodeRegistryEntry];
 
 /**
  * Look up a provider by name.
