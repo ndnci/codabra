@@ -151,5 +151,5 @@ node packages/cli/bin/create-codabra.js my-test-app
 node packages/cli/bin/codabra.js generate
 ```
 
-Check `apps/web/src/lib/db.ts` and `apps/web/src/drizzle/schema.ts` for the
-correct MyDB output.
+Check `apps/nextjs/src/lib/db.ts` and `apps/nextjs/src/drizzle/schema.ts` for
+the correct MyDB output.

@@ -102,10 +102,7 @@ Each unique path segment generates a file:
 
 For `GET /api/users/:id` with `"auth": true` and `"response": "User"`:
 
-import Tabs from '@theme/Tabs'; import TabItem from '@theme/TabItem';
-
-<Tabs>
-  <TabItem value="drizzle" label="Drizzle (default)" default>
+### Drizzle
 
 ```ts title="src/app/api/users/[id]/route.ts"
 import { NextRequest, NextResponse } from 'next/server';
@@ -116,9 +113,9 @@ import { getAuthUser } from '../../lib/auth';
 
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  const id = params.id;
+  const { id } = await params;
   const userId = getAuthUser(_req);
   if (!userId)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -132,8 +129,7 @@ export async function GET(
 }
 ```
 
-  </TabItem>
-  <TabItem value="prisma" label="Prisma">
+### Prisma
 
 ```ts title="src/app/api/users/[id]/route.ts"
 import { NextRequest, NextResponse } from 'next/server';
@@ -142,9 +138,9 @@ import { getAuthUser } from '../../lib/auth';
 
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  const id = params.id;
+  const { id } = await params;
   const userId = getAuthUser(_req);
   if (!userId)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -153,6 +149,3 @@ export async function GET(
   return NextResponse.json(data);
 }
 ```
-
-  </TabItem>
-</Tabs>

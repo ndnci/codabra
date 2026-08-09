@@ -197,7 +197,7 @@ node packages/cli/bin/create-codabra.js my-test-app
 node packages/cli/bin/codabra.js generate
 ```
 
-Check the generated files in `apps/web/`.
+Check the generated files in `apps/nextjs/`.
 
 ---
 

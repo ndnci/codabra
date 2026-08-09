@@ -1,141 +1,64 @@
-# Next.js Provider
+# Next.js provider
 
-The Next.js provider (v16) targets **Next.js 16.2.3 App Router**.
-
-## Init command
-
-```bash
-npx create-next-app@16.2.3 . --typescript --eslint --tailwind --app --src-dir --import-alias "@/*" --yes
-```
+The `nextjs` provider targets Next.js 16 with the App Router. It is the richest
+Codabra target: models, API routes, functions, events, voters and views are all
+rendered, with Drizzle or Prisma persistence.
 
 ## Generated file mapping
 
-| Config                                     | Generated file                             |
-| ------------------------------------------ | ------------------------------------------ |
-| `models/User.json`                         | `src/types/User.ts` (TypeScript interface) |
-| `models/User.json`                         | ORM schema file (see ORM section below)    |
-| `routes/Users.json` → `GET /api/users`     | `src/app/api/users/route.ts`               |
-| `routes/Users.json` → `GET /api/users/:id` | `src/app/api/users/[id]/route.ts`          |
-| `views/LoginPage.json` → `path: /login`    | `src/app/login/page.tsx`                   |
-| `functions/CreateUser.json`                | `src/lib/functions/CreateUser.ts`          |
-| `voters/ArticleVoter.json`                 | `src/lib/voters/ArticleVoter.ts`           |
+| Configuration                              | Generated output                       |
+| ------------------------------------------ | -------------------------------------- |
+| `models/User.json`                         | `src/types/User.ts` and the ORM schema |
+| `routes/Users.json` → `GET /api/users`     | `src/app/api/users/route.ts`           |
+| `routes/Users.json` → `GET /api/users/:id` | `src/app/api/users/[id]/route.ts`      |
+| `views/LoginPage.json` → `/login`          | `src/app/login/page.tsx`               |
+| `functions/CreateUser.json`                | `src/lib/functions/CreateUser.ts`      |
+| `voters/ArticleVoter.json`                 | `src/lib/voters/ArticleVoter.ts`       |
 
-## Versioning
+Dynamic App Router parameters are generated using the asynchronous Next.js 16
+contract: route handlers await `params` before reading an identifier.
 
-| Version | Next.js | Router     |
-| ------- | ------- | ---------- |
-| v16     | 16.2.3  | App Router |
+## Persistence
 
-Future versions (v17, v18…) will be added without breaking existing projects.
+Choose the ORM and database independently in `codabra.json`:
 
-## ORM & database integration
+```json
+{
+  "providers": [
+    {
+      "provider": "nextjs",
+      "orm": "drizzle",
+      "database": "postgresql"
+    }
+  ]
+}
+```
 
-Codabra supports multiple ORMs and databases. Both are chosen independently
-during project creation:
+Supported combinations are:
+
+| ORM     | SQLite | PostgreSQL | MySQL |
+| ------- | ------ | ---------- | ----- |
+| Drizzle | yes    | yes        | yes   |
+| Prisma  | yes    | yes        | yes   |
+
+For Drizzle, Codabra generates `src/drizzle/schema.ts` and `src/lib/db.ts`. For
+Prisma, it generates `prisma/schema.prisma` and `src/lib/prisma.ts`.
+
+Then apply the schema through the provider-aware CLI:
 
 ```bash
-npx create-codabra@latest my-app
-# → Choose an ORM:      Drizzle ORM (recommended) / Prisma
-# → Choose a database:  SQLite (default) / PostgreSQL / MySQL
+codabra db push --provider nextjs
 ```
 
-import Tabs from '@theme/Tabs'; import TabItem from '@theme/TabItem';
+Set `DATABASE_URL` in `apps/nextjs/.env.local` when the selected database needs
+a connection string. Projects created before the multi-provider layout may keep
+using `apps/web`; Codabra still detects that legacy directory.
 
-<Tabs>
-  <TabItem value="drizzle-sqlite" label="Drizzle + SQLite" default>
-
-Generated files: `src/drizzle/schema.ts` and `src/lib/db.ts`.
+## Development and build
 
 ```bash
-cd apps/web
-npx drizzle-kit push   # push schema to SQLite (creates sqlite.db automatically)
-pnpm dev
+codabra dev --provider nextjs
+codabra build --provider nextjs
 ```
 
-  </TabItem>
-  <TabItem value="drizzle-pg" label="Drizzle + PostgreSQL">
-
-Generated files: `src/drizzle/schema.ts` and `src/lib/db.ts`.
-
-Set `DATABASE_URL` in `apps/web/.env`:
-
-```env
-DATABASE_URL=postgresql://user:password@localhost:5432/mydb
-```
-
-```bash
-cd apps/web
-npx drizzle-kit push
-pnpm dev
-```
-
-  </TabItem>
-  <TabItem value="drizzle-mysql" label="Drizzle + MySQL">
-
-Generated files: `src/drizzle/schema.ts` and `src/lib/db.ts`.
-
-Set `DATABASE_URL` in `apps/web/.env`:
-
-```env
-DATABASE_URL=mysql://user:password@localhost:3306/mydb
-```
-
-```bash
-cd apps/web
-npx drizzle-kit push
-pnpm dev
-```
-
-  </TabItem>
-  <TabItem value="prisma-sqlite" label="Prisma + SQLite">
-
-Generated files: `prisma/schema.prisma` and `src/lib/prisma.ts`.
-
-Set `DATABASE_URL` in `apps/web/.env`:
-
-```env
-DATABASE_URL=file:./dev.db
-```
-
-```bash
-cd apps/web
-npx prisma migrate dev --name init
-pnpm dev
-```
-
-  </TabItem>
-  <TabItem value="prisma-pg" label="Prisma + PostgreSQL">
-
-Generated files: `prisma/schema.prisma` and `src/lib/prisma.ts`.
-
-Set `DATABASE_URL` in `apps/web/.env`:
-
-```env
-DATABASE_URL=postgresql://user:password@localhost:5432/mydb
-```
-
-```bash
-cd apps/web
-npx prisma migrate dev --name init
-pnpm dev
-```
-
-  </TabItem>
-  <TabItem value="prisma-mysql" label="Prisma + MySQL">
-
-Generated files: `prisma/schema.prisma` and `src/lib/prisma.ts`.
-
-Set `DATABASE_URL` in `apps/web/.env`:
-
-```env
-DATABASE_URL=mysql://user:password@localhost:3306/mydb
-```
-
-```bash
-cd apps/web
-npx prisma migrate dev --name init
-pnpm dev
-```
-
-  </TabItem>
-</Tabs>
+The default development port is `3000`. Override it with `--port`.

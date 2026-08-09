@@ -93,10 +93,7 @@ the relation. For example:
 }
 ```
 
-import Tabs from '@theme/Tabs'; import TabItem from '@theme/TabItem';
-
-<Tabs>
-  <TabItem value="drizzle-sqlite" label="Drizzle + SQLite" default>
+### Drizzle + SQLite
 
 ```ts title="src/drizzle/schema.ts"
 import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
@@ -121,8 +118,7 @@ export const users = sqliteTable('users', {
 });
 ```
 
-  </TabItem>
-  <TabItem value="drizzle-pg" label="Drizzle + PostgreSQL">
+### Drizzle + PostgreSQL
 
 ```ts title="src/drizzle/schema.ts"
 import { pgTable, text, integer, uuid, timestamp } from 'drizzle-orm/pg-core';
@@ -141,8 +137,7 @@ export const users = pgTable('users', {
 });
 ```
 
-  </TabItem>
-  <TabItem value="drizzle-mysql" label="Drizzle + MySQL">
+### Drizzle + MySQL
 
 ```ts title="src/drizzle/schema.ts"
 import {
@@ -173,8 +168,7 @@ export const users = mysqlTable('users', {
 });
 ```
 
-  </TabItem>
-  <TabItem value="prisma" label="Prisma (all databases)">
+### Prisma (all databases)
 
 ```prisma title="prisma/schema.prisma"
 model Article {
@@ -193,20 +187,17 @@ model User {
 }
 ```
 
-  </TabItem>
-</Tabs>
-
 Supported relation types: `one-to-one`, `one-to-many`, `many-to-many`.
 
 ## Generated output
 
 For each model Codabra generates:
 
-- `apps/web/src/types/<ModelName>.ts` — TypeScript interface (with relation
+- `apps/nextjs/src/types/<ModelName>.ts` — TypeScript interface (with relation
   imports)
 - ORM schema file (aggregated, all models):
-  - Drizzle: `apps/web/drizzle/schema.ts`
-  - Prisma: `apps/web/prisma/schema.prisma`
+  - Drizzle: `apps/nextjs/drizzle/schema.ts`
+  - Prisma: `apps/nextjs/prisma/schema.prisma`
 - ORM client singleton:
-  - Drizzle: `apps/web/src/lib/db.ts`
-  - Prisma: `apps/web/src/lib/prisma.ts`
+  - Drizzle: `apps/nextjs/src/lib/db.ts`
+  - Prisma: `apps/nextjs/src/lib/prisma.ts`

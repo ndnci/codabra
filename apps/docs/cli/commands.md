@@ -225,12 +225,12 @@ codabra add-provider
 
 # → Prompts: choose provider, ORM, database
 # → Updates codabra.json
-# → Scaffolds apps/vuejs/ (or whichever provider)
+# → Scaffolds apps/go/ (or whichever provider)
 # → pnpm install
-# → codabra generate --provider vuejs
+# → codabra generate --provider go
 
 # Then start the new provider's dev server:
-codabra dev --provider vuejs
+codabra dev --provider go
 ```
 
 ## `create-codabra`

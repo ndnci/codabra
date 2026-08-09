@@ -56,6 +56,7 @@ export default defineConfig({
           { text: 'Functions', link: '/config/functions' },
           { text: 'Events', link: '/config/events' },
           { text: 'Voters', link: '/config/voters' },
+          { text: 'Reusable Features', link: '/config/features' },
         ],
       },
       {
@@ -68,6 +69,10 @@ export default defineConfig({
           { text: 'Overview', link: '/providers/overview' },
           { text: 'Next.js', link: '/providers/nextjs' },
         ],
+      },
+      {
+        text: 'Architecture',
+        items: [{ text: 'Generation Pipeline', link: '/architecture/generation-pipeline' }],
       },
       {
         text: 'Deployment',
@@ -91,7 +96,7 @@ export default defineConfig({
     socialLinks: [{ icon: 'github', link: 'https://github.com/ndnci/codabra' }],
 
     footer: {
-      message: 'Released under the MIT License.',
+      message: 'Released under the Elastic License 2.0.',
       copyright: `Copyright © 2024–present Ahliman HUSEYNOV`,
     },
 

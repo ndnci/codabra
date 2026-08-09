@@ -84,6 +84,10 @@ POSTGRES_PASSWORD=s3cr3t
 PORT=3000
 ```
 
+The exposed application port depends on the provider (`3000` for Next.js and
+Node.js, `8000` for PHP and Symfony, and `8080` for Go). `codabra dev` uses that
+provider default unless `--port` is supplied.
+
 ## Makefile reference
 
 | Target              | Description                                       |

@@ -29,14 +29,15 @@
 
 **Codabra** is a configuration-driven application generator. Instead of
 hand-writing boilerplate for models, routes, and views, you describe your app in
-JSON/TS config files and Codabra compiles them into real, framework-native code:
+JSON config files and Codabra compiles them into real, target-native code:
 
 - **Generate** models, routes, and views from declarative config
 - **Validate** config files before generating anything
 - **Dev** — generate + start your app's dev server in one command
 - **Build** — generate + run your app's production build
-- **Providers** — pluggable code generators per framework (Next.js today, more
-  planned)
+- **Providers** — Next.js, Node/Express, PHP, Go and Symfony from the same
+  config
+- **Feature kits** — reusable auth, admin and comments domain building blocks
 - **Database lifecycle** — push, generate, and migrate your schema
 
 ---
@@ -55,12 +56,12 @@ pnpm codabra dev
 ```
 codabra/
 ├── apps/
-│   ├── docs/          # Documentation (Docusaurus)
+│   ├── docs/          # Documentation (VitePress)
 │   └── web/           # Example generated app (Next.js)
 ├── packages/
 │   ├── cli/           # CLI tool (codabra, create-codabra)
 │   ├── core/          # Config loader, parser, validator, compiler
-│   └── providers/     # Framework providers (Next.js, ...)
+│   └── providers/     # Language and framework renderers
 └── config/            # Example configuration files
 ```
 
@@ -73,8 +74,11 @@ Place your config files in `/config`:
 ```
 config/
 ├── models/        # Data models (entities)
-├── routes/        # API + page routes
-└── views/         # Declarative UI definitions
+├── routes/        # HTTP routes
+├── views/         # Declarative UI definitions
+├── functions/     # Reusable application logic
+├── events/        # Lifecycle hooks
+└── voters/        # Authorization rules
 ```
 
 ---
@@ -111,12 +115,15 @@ codabra create [name]  # Scaffold a new Codabra project
 
 ## Architecture
 
-- **core** — Config loading, parsing, validation, compilation (no framework
-  coupling)
-- **providers** — Framework-specific code generators (Next.js, future: Remix,
-  Nuxt…)
+- **core** — validation and config → canonical application model compilation
+- **providers** — target renderers; syntax changes here, business meaning does
+  not
 - **cli** — Orchestrates everything; exposes the `codabra` and `create-codabra`
   commands
+
+The generation path is `config → canonical model → target renderer → files`.
+This avoids translating source code between languages and keeps route/model
+semantics shared.
 
 Only `@ndnci/codabra` (the CLI) is published to npm — `core` and `providers` are
 bundled into it at build time.
@@ -125,4 +132,4 @@ bundled into it at build time.
 
 ## License
 
-Codabra is source-available under the [Elastic License 2.0](LICENSE). </content>
+Codabra is source-available under the [Elastic License 2.0](LICENSE).

@@ -1,95 +1,49 @@
 # Config Overview
 
-All Codabra configuration lives inside a `/config` directory at your project
-root, and a `codabra.json` file that declares your providers.
+Codabra uses a `/config` directory for application definitions and a
+`codabra.json` project file for outputs and reusable features.
 
 ## `codabra.json`
 
-The `codabra.json` file at your project root defines which providers
-(frameworks), ORMs, and databases are active. It supports multiple providers in
-a single project.
-
 ```json
 {
   "$schema": "./.codabra/schemas/codabra.schema.json",
-  "providers": [
-    {
-      "provider": "nextjs",
-      "orm": "drizzle",
-      "database": "sqlite"
-    }
-  ]
-}
-```
-
-### Multiple providers
-
-You can configure several providers in the same project — each runs in its own
-`apps/<provider>/` directory and shares the same `config/` files:
-
-```json
-{
-  "$schema": "./.codabra/schemas/codabra.schema.json",
+  "features": ["auth", "comments"],
   "providers": [
     { "provider": "nextjs", "orm": "drizzle", "database": "sqlite" },
-    { "provider": "vuejs", "orm": "prisma", "database": "postgresql" }
+    { "provider": "node", "orm": "native", "database": "memory" }
   ]
 }
 ```
 
-To add a new provider interactively after project creation, use:
+Each provider writes to `apps/<provider>/` and receives the same application
+model. Native providers currently generate a replaceable in-memory persistence
+adapter; Next.js can use Drizzle or Prisma with SQLite, PostgreSQL or MySQL.
 
-```bash
-codabra add-provider
-```
+| Field      | Values                                    | Description                          |
+| ---------- | ----------------------------------------- | ------------------------------------ |
+| `features` | `auth`, `admin`, `comments`               | Reusable domain kits                 |
+| `provider` | `nextjs`, `node`, `php`, `go`, `symfony`  | Output target                        |
+| `orm`      | `drizzle`, `prisma`, `native`             | Persistence capability               |
+| `database` | `sqlite`, `postgresql`, `mysql`, `memory` | Database or native development store |
 
-### Provider config fields
+Use `codabra add-provider` to add another output interactively.
 
-| Field      | Values                          | Description              |
-| ---------- | ------------------------------- | ------------------------ |
-| `provider` | `nextjs`                        | Framework provider       |
-| `orm`      | `drizzle`, `prisma`             | ORM to use for DB access |
-| `database` | `sqlite`, `postgresql`, `mysql` | Database dialect         |
+## Config directory
 
-## Config directory structure
-
-```
+```text
 config/
-├── models/        ← Data models (entities)
-├── routes/        ← HTTP routes
-├── views/         ← Declarative UI definitions
-├── functions/     ← Reusable logic
-├── events/        ← Lifecycle hooks
-└── voters/        ← Authorization rules
+├── models/        # Data entities
+├── routes/        # HTTP endpoints
+├── views/         # Declarative UI
+├── functions/     # Reusable application logic
+├── events/        # Lifecycle hooks
+└── voters/        # Authorization policies
 ```
 
-## File format
+JSON files may be nested for organization. A route file can contain a route
+object, an array, or an object with a `routes` array. Model and view files
+contain one definition or an array of definitions.
 
-Currently supported: **JSON** (`.json` files).
-
-Coming soon: TypeScript (`.ts`) and YAML (`.yaml`).
-
-## Nesting
-
-Files can be nested in sub-folders for organisation. The folder name may be used
-as a path prefix for routes:
-
-```
-config/routes/
-  Users.json      → no prefix
-  api/
-    Admin.json    → may prefix with /api
-```
-
-## Multiple definitions per file
-
-Route files can contain a single object or an array of route objects:
-
-```json
-[
-  { "method": "GET", "path": "/api/articles" },
-  { "method": "POST", "path": "/api/articles" }
-]
-```
-
-Model files always contain a single model definition.
+Currently supported configuration format: JSON. The canonical model makes YAML
+or TypeScript loaders possible later without changing providers.

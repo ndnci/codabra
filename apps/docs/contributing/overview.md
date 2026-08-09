@@ -8,16 +8,18 @@ monorepo structure, development setup, and how to add new capabilities.
 ```
 codabra/
 ├── packages/
-│   ├── core/          ← Config loading, parsing, validation, compilation
+│   ├── core/          ← Domain model and generation use cases
 │   │   └── src/
-│   │       ├── orm/           ← ORM adapters (Drizzle, Prisma)
-│   │       ├── parser/        ← Code generators (routes, views, functions, …)
-│   │       ├── compiler/      ← Orchestrates parsing into files
+│   │       ├── domain/        ← Canonical application definition
+│   │       ├── application/   ← Compilation and generation pipeline
+│   │       ├── ports/         ← TargetRenderer output port
+│   │       ├── features/      ← Reusable feature expansion
+│   │       ├── orm/           ← Next.js ORM adapters
 │   │       ├── loader/        ← Config file loaders
 │   │       ├── validator/     ← Config validators
 │   │       ├── types/         ← Shared TypeScript types
 │   │       └── schemas/       ← JSON Schemas for VS Code autocomplete
-│   ├── providers/     ← Framework adapters (Next.js)
+│   ├── providers/     ← Next.js, Node, PHP, Go and Symfony renderers
 │   └── cli/           ← `codabra` and `create-codabra` binaries
 └── apps/
     ├── web/           ← Example Next.js app (generated output)
@@ -26,7 +28,7 @@ codabra/
 
 ## Development setup
 
-**Prerequisites**: Node.js 20+, pnpm 9+.
+**Prerequisites**: Node.js 20.9+, pnpm 9+.
 
 ```bash
 # Clone and install
@@ -35,10 +37,17 @@ cd codabra
 pnpm install
 
 # Build all packages in dependency order
-pnpm turbo build
+pnpm build
 
 # Type-check all packages
-pnpm --filter '@codabra/*' exec tsc --noEmit
+pnpm typecheck
+
+# Unit and renderer contract tests
+pnpm test
+
+# Formatting and lint
+pnpm format:check
+pnpm lint
 
 # Watch mode (rebuilds on change)
 pnpm --filter @codabra/core dev
@@ -56,15 +65,14 @@ node packages/cli/bin/create-codabra.js my-new-project
 
 1. Implement the feature in `packages/core/src/`
 2. Export it from `packages/core/src/index.ts`
-3. Write a test (or update the example app in `apps/web`)
-4. Update the relevant doc page in `apps/docs/docs/`
+3. Write a test
+4. Update the relevant page in `apps/docs/`
 
 ## Key design principles
 
 - **OrmAdapter** — new ORMs plug in via the Strategy Pattern
   (`packages/core/src/orm/`)
-- **Provider** — new frameworks plug in via the Provider interface
-  (`packages/providers/src/types.ts`)
-- **Parsers are pure functions** — each `generate*` function takes config →
-  returns a string
-- **No side effects in parsers** — file I/O is handled only by the Compiler
+- **ApplicationDefinition** — shared semantics never contain framework syntax
+- **TargetRenderer** — pure application model → relative file plan
+- **Provider** — lifecycle and filesystem adapter around a renderer
+- **No renderer I/O** — path validation runs before the CLI writes files

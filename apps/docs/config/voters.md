@@ -93,17 +93,14 @@ export function checkArticleVoter(
 
 ### Route handler (excerpt)
 
-import Tabs from '@theme/Tabs'; import TabItem from '@theme/TabItem';
-
-<Tabs>
-  <TabItem value="drizzle" label="Drizzle (default)" default>
+#### Drizzle
 
 ```ts
 export async function DELETE(
   _req: NextRequest,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  const id = params.id;
+  const { id } = await params;
   const userId = getAuthUser(_req);
   if (!userId)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -120,15 +117,14 @@ export async function DELETE(
 }
 ```
 
-  </TabItem>
-  <TabItem value="prisma" label="Prisma">
+#### Prisma
 
 ```ts
 export async function DELETE(
   _req: NextRequest,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  const id = params.id;
+  const { id } = await params;
   const userId = getAuthUser(_req);
   if (!userId)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -140,6 +136,3 @@ export async function DELETE(
   return NextResponse.json({ success: true });
 }
 ```
-
-  </TabItem>
-</Tabs>

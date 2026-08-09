@@ -26,10 +26,7 @@ Triggers follow the pattern `on<Model><Action>`:
 Events are wired directly into the generated API route handlers. For example,
 with the `UserCreated` event above, the `POST /api/users` route becomes:
 
-import Tabs from '@theme/Tabs'; import TabItem from '@theme/TabItem';
-
-<Tabs>
-  <TabItem value="drizzle" label="Drizzle (default)" default>
+### Drizzle
 
 ```ts title="src/app/api/users/route.ts (excerpt)"
 import { SendWelcomeEmail as sendWelcomeEmailEvent } from '../../lib/functions/SendWelcomeEmail';
@@ -48,8 +45,7 @@ export async function POST(_req: NextRequest) {
 }
 ```
 
-  </TabItem>
-  <TabItem value="prisma" label="Prisma">
+### Prisma
 
 ```ts title="src/app/api/users/route.ts (excerpt)"
 import { SendWelcomeEmail as sendWelcomeEmailEvent } from '../../lib/functions/SendWelcomeEmail';
@@ -63,8 +59,5 @@ export async function POST(_req: NextRequest) {
   return NextResponse.json(data, { status: 201 });
 }
 ```
-
-  </TabItem>
-</Tabs>
 
 No extra event dispatcher file is needed — events are inlined at the call site.
