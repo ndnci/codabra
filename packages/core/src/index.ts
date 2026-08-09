@@ -25,6 +25,27 @@ export type {
   VoterCondition,
 } from './types';
 
+// Canonical application domain and target rendering ports
+export type {
+  ApplicationDefinition,
+  ApplicationEndpoint,
+  ApplicationField,
+  ApplicationModel,
+  EndpointOperation,
+  EndpointParameter,
+} from './domain/application';
+export { normalizeParameters } from './domain/application';
+export { ApplicationCompiler } from './application/ApplicationCompiler';
+export type { ApplicationCompilation } from './application/ApplicationCompiler';
+export { GenerationPipeline } from './application/GenerationPipeline';
+export type { GenerationPlan } from './application/GenerationPipeline';
+export type {
+  GeneratedFile,
+  RenderOptions,
+  RenderResult,
+  TargetRenderer,
+} from './ports/TargetRenderer';
+
 // Loader
 export type { ConfigLoader } from './loader/ConfigLoader';
 export { JSONLoader } from './loader/JSONLoader';
