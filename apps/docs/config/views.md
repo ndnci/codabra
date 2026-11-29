@@ -49,8 +49,12 @@ Views define your UI declaratively — no HTML, no CSS classes.
 }
 ```
 
-::: tip Auto-capitalisation Model refs are **automatically capitalised** —
-`"model": "users"` is treated the same as `"model": "Users"`. :::
+::: tip Auto-capitalisation
+
+Model refs are **automatically capitalised**: `"model": "users"` is treated the
+same as `"model": "Users"`.
+
+:::
 
 ## Flex layout
 
@@ -105,4 +109,4 @@ Generated output:
 
 Each view generates a Next.js page component:
 
-- `path: "/login"` → `src/app/login/page.tsx`
+- `path: "/login"` <Icon name="arrow-right" /> `src/app/login/page.tsx`

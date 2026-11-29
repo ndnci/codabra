@@ -40,7 +40,7 @@ export async function POST(_req: NextRequest) {
     .values({ email: body.email, name: body.name })
     .returning()
     .then((r) => r[0]);
-  await sendWelcomeEmailEvent({ ...data }); // ← event wired here
+  await sendWelcomeEmailEvent({ ...data }); // event wired here
   return NextResponse.json(data, { status: 201 });
 }
 ```
@@ -55,7 +55,7 @@ export async function POST(_req: NextRequest) {
   const data = await prisma.user.create({
     data: { email: body.email, name: body.name },
   });
-  await sendWelcomeEmailEvent({ ...data }); // ← event wired here
+  await sendWelcomeEmailEvent({ ...data }); // event wired here
   return NextResponse.json(data, { status: 201 });
 }
 ```

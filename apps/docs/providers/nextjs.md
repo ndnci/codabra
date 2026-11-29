@@ -6,14 +6,14 @@ rendered, with Drizzle or Prisma persistence.
 
 ## Generated file mapping
 
-| Configuration                              | Generated output                       |
-| ------------------------------------------ | -------------------------------------- |
-| `models/User.json`                         | `src/types/User.ts` and the ORM schema |
-| `routes/Users.json` → `GET /api/users`     | `src/app/api/users/route.ts`           |
-| `routes/Users.json` → `GET /api/users/:id` | `src/app/api/users/[id]/route.ts`      |
-| `views/LoginPage.json` → `/login`          | `src/app/login/page.tsx`               |
-| `functions/CreateUser.json`                | `src/lib/functions/CreateUser.ts`      |
-| `voters/ArticleVoter.json`                 | `src/lib/voters/ArticleVoter.ts`       |
+| Configuration                                                        | Generated output                       |
+| -------------------------------------------------------------------- | -------------------------------------- |
+| `models/User.json`                                                   | `src/types/User.ts` and the ORM schema |
+| `routes/Users.json` <Icon name="arrow-right" /> `GET /api/users`     | `src/app/api/users/route.ts`           |
+| `routes/Users.json` <Icon name="arrow-right" /> `GET /api/users/:id` | `src/app/api/users/[id]/route.ts`      |
+| `views/LoginPage.json` <Icon name="arrow-right" /> `/login`          | `src/app/login/page.tsx`               |
+| `functions/CreateUser.json`                                          | `src/lib/functions/CreateUser.ts`      |
+| `voters/ArticleVoter.json`                                           | `src/lib/voters/ArticleVoter.ts`       |
 
 Dynamic App Router parameters are generated using the asynchronous Next.js 16
 contract: route handlers await `params` before reading an identifier.

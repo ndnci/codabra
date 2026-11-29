@@ -6,14 +6,10 @@ Write JSON config files — Codabra compiles them into real applications.
 
 ## How it works
 
-```text
-/config → canonical application model → target renderers
-                                      ├─ apps/nextjs
-                                      ├─ apps/node
-                                      ├─ apps/php
-                                      ├─ apps/go
-                                      └─ apps/symfony
-```
+<Flow :steps="['/config', 'canonical application model', 'target renderers']" />
+
+The target renderers write to `apps/nextjs`, `apps/node`, `apps/php`, `apps/go`
+and `apps/symfony`.
 
 Codabra does **not** replace frameworks. It generates code that runs inside
 them.
@@ -36,7 +32,8 @@ them.
 - Config files are the **single source of truth**
 - The CLI **orchestrates** — it does not replace the framework runtime
 - Everything is **extensible**: add new providers, ORMs, or config formats
-- Separation of concerns: **load → expand → validate → canonicalize → render**
+- Separation of concerns:
+  <Flow :steps="['load', 'expand', 'validate', 'canonicalize', 'render']" />
 
 ## Next steps
 

@@ -8,22 +8,22 @@ monorepo structure, development setup, and how to add new capabilities.
 ```
 codabra/
 ├── packages/
-│   ├── core/          ← Domain model and generation use cases
+│   ├── core/          # Domain model and generation use cases
 │   │   └── src/
-│   │       ├── domain/        ← Canonical application definition
-│   │       ├── application/   ← Compilation and generation pipeline
-│   │       ├── ports/         ← TargetRenderer output port
-│   │       ├── features/      ← Reusable feature expansion
-│   │       ├── orm/           ← Next.js ORM adapters
-│   │       ├── loader/        ← Config file loaders
-│   │       ├── validator/     ← Config validators
-│   │       ├── types/         ← Shared TypeScript types
-│   │       └── schemas/       ← JSON Schemas for VS Code autocomplete
-│   ├── providers/     ← Next.js, Node, PHP, Go and Symfony renderers
-│   └── cli/           ← `codabra` and `create-codabra` binaries
+│   │       ├── domain/        # Canonical application definition
+│   │       ├── application/   # Compilation and generation pipeline
+│   │       ├── ports/         # TargetRenderer output port
+│   │       ├── features/      # Reusable feature expansion
+│   │       ├── orm/           # Next.js ORM adapters
+│   │       ├── loader/        # Config file loaders
+│   │       ├── validator/     # Config validators
+│   │       ├── types/         # Shared TypeScript types
+│   │       └── schemas/       # JSON Schemas for VS Code autocomplete
+│   ├── providers/     # Next.js, Node, PHP, Go and Symfony renderers
+│   └── cli/           # `codabra` and `create-codabra` binaries
 └── apps/
-    ├── web/           ← Example Next.js app (generated output)
-    └── docs/          ← This documentation site
+    ├── web/           # Example Next.js app (generated output)
+    └── docs/          # This documentation site
 ```
 
 ## Development setup
@@ -73,6 +73,7 @@ node packages/cli/bin/create-codabra.js my-new-project
 - **OrmAdapter** — new ORMs plug in via the Strategy Pattern
   (`packages/core/src/orm/`)
 - **ApplicationDefinition** — shared semantics never contain framework syntax
-- **TargetRenderer** — pure application model → relative file plan
+- **TargetRenderer** — pure function turning the application model into a
+  relative file plan
 - **Provider** — lifecycle and filesystem adapter around a renderer
 - **No renderer I/O** — path validation runs before the CLI writes files

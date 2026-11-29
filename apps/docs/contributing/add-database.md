@@ -7,12 +7,10 @@ it — no other code needs to change.
 
 ## How it works
 
-```
-DrizzleAdapter("mysql")
-    │
-    └─▶ DIALECTS["mysql"]  →  DrizzleDialectConfig
-            typeMap, idPkExpr, clientFile, deps…
-```
+<Pipeline :stages="[
+  { label: 'DrizzleAdapter(&quot;mysql&quot;)', via: 'looks up DIALECTS[&quot;mysql&quot;]' },
+  { label: 'DrizzleDialectConfig: typeMap, idPkExpr, clientFile, deps' },
+]" />
 
 The adapter dispatches every database-specific decision to the dialect config.
 The rest of the adapter (query builders, route imports, etc.) is completely
@@ -22,16 +20,16 @@ database-agnostic.
 
 For a new database `"mydb"` you need to define:
 
-| What                          | Example (SQLite → MyDB)                             |
-| ----------------------------- | --------------------------------------------------- |
-| ORM core package              | `drizzle-orm/sqlite-core` → `drizzle-orm/mydb-core` |
-| Table factory function name   | `sqliteTable` → `mydbTable`                         |
-| Column type for `string`      | `text` → `varchar(255)`                             |
-| Column type for `boolean`     | `integer (0/1)` → `boolean`                         |
-| Column type for `date`        | `integer (epoch ms)` → `datetime`                   |
-| UUID column expression        | `text('id').$defaultFn(randomUUID)` → …             |
-| Client file (`db.ts`) content | `new Database('sqlite.db')` → `createPool(url)`     |
-| Runtime npm dependencies      | `better-sqlite3` → `mydb-driver`                    |
+| What                          | Example (from SQLite to MyDB)                                                 |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| ORM core package              | `drizzle-orm/sqlite-core` <Icon name="arrow-right" /> `drizzle-orm/mydb-core` |
+| Table factory function name   | `sqliteTable` <Icon name="arrow-right" /> `mydbTable`                         |
+| Column type for `string`      | `text` <Icon name="arrow-right" /> `varchar(255)`                             |
+| Column type for `boolean`     | `integer (0/1)` <Icon name="arrow-right" /> `boolean`                         |
+| Column type for `date`        | `integer (epoch ms)` <Icon name="arrow-right" /> `datetime`                   |
+| UUID column expression        | `text('id').$defaultFn(randomUUID)` <Icon name="arrow-right" /> …             |
+| Client file (`db.ts`) content | `new Database('sqlite.db')` <Icon name="arrow-right" /> `createPool(url)`     |
+| Runtime npm dependencies      | `better-sqlite3` <Icon name="arrow-right" /> `mydb-driver`                    |
 
 ## Step 2: Add a DialectConfig to the ORM adapter
 
@@ -82,7 +80,7 @@ const DIALECTS: Record<string, DrizzleDialectConfig> = {
   sqlite: sqliteDialect,
   postgresql: postgresqlDialect,
   mysql: mysqlDialect,
-  mydb: mydbDialect, // ← add this
+  mydb: mydbDialect, // add this
 };
 ```
 
@@ -110,7 +108,7 @@ export const ormRegistry: OrmRegistryEntry[] = [
   {
     name: 'drizzle',
     label: 'Drizzle ORM',
-    supportedDatabases: [sqlite, postgresql, mysql, mydb], // ← add mydb
+    supportedDatabases: [sqlite, postgresql, mysql, mydb], // add mydb
     defaultDatabase: 'sqlite',
     create: (database) => new DrizzleAdapter(database),
   },
@@ -144,7 +142,7 @@ only need to:
 
 ```bash
 node packages/cli/bin/create-codabra.js my-test-app
-# Select: Drizzle ORM → MyDB → ...
+# Select Drizzle ORM, then MyDB, then the remaining options
 
 # Or generate into an existing project:
 # Set "database": "mydb" in codabra.json, then:

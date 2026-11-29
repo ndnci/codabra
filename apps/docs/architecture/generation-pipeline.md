@@ -2,15 +2,12 @@
 
 Codabra compiles meaning, not source code:
 
-```text
-JSON config
-    ↓ load + feature expansion + validation
-canonical ApplicationDefinition
-    ↓ TargetRenderer port
-relative GeneratedFile plan
-    ↓ checked filesystem adapter
-Next.js / Node / PHP / Go / Symfony files
-```
+<Pipeline :stages="[
+  { label: 'JSON config', via: 'load, feature expansion and validation' },
+  { label: 'canonical ApplicationDefinition', via: 'TargetRenderer port' },
+  { label: 'relative GeneratedFile plan', via: 'checked filesystem adapter' },
+  { label: 'Next.js / Node / PHP / Go / Symfony files' },
+]" />
 
 ## Why an intermediate model
 
@@ -58,8 +55,8 @@ renderers.
 
 ## Adding a target
 
-1. Implement `TargetRenderer` as a pure `ApplicationDefinition → RenderResult`
-   transformation.
+1. Implement `TargetRenderer` as a pure function from `ApplicationDefinition` to
+   `RenderResult` transformation.
 2. Implement `Provider` for initialization, dev, build and Docker lifecycle.
 3. Register it in `providerRegistry` with persistence capability and port.
 4. Test paths and representative CRUD/auth output.

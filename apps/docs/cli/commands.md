@@ -223,11 +223,12 @@ Already-configured providers are excluded from the selection list.
 # Add a second provider:
 codabra add-provider
 
-# → Prompts: choose provider, ORM, database
-# → Updates codabra.json
-# → Scaffolds apps/go/ (or whichever provider)
-# → pnpm install
-# → codabra generate --provider go
+# It then:
+#   1. prompts for the provider, ORM and database
+#   2. updates codabra.json
+#   3. scaffolds apps/go/ (or whichever provider)
+#   4. runs pnpm install
+#   5. runs codabra generate --provider go
 
 # Then start the new provider's dev server:
 codabra dev --provider go

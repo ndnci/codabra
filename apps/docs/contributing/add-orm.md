@@ -191,7 +191,7 @@ Add `"myorm"` to the `orm` enum in
 ```bash
 # In the monorepo root — create a project with your new ORM:
 node packages/cli/bin/create-codabra.js my-test-app
-# Select: My ORM → SQLite → ...
+# Select My ORM, then SQLite, then the remaining options
 
 # Or generate directly:
 node packages/cli/bin/codabra.js generate

@@ -95,8 +95,8 @@ page.
 
 Each unique path segment generates a file:
 
-- `/api/users` → `src/app/api/users/route.ts`
-- `/api/users/:id` → `src/app/api/users/[id]/route.ts`
+- `/api/users` <Icon name="arrow-right" /> `src/app/api/users/route.ts`
+- `/api/users/:id` <Icon name="arrow-right" /> `src/app/api/users/[id]/route.ts`
 
 ### Example generated route
 

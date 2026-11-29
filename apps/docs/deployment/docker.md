@@ -9,10 +9,10 @@ configuration lives under the `docker/` directory at your project root.
 my-app/
 ├── docker/
 │   ├── <provider>/
-│   │   └── Dockerfile          ← provider-specific multi-stage image
-│   ├── docker-compose.dev.yml  ← database services only (app runs locally)
-│   └── docker-compose.prod.yml ← full stack: app + databases
-└── Makefile                    ← shorthand commands for both environments
+│   │   └── Dockerfile          # provider-specific multi-stage image
+│   ├── docker-compose.dev.yml  # database services only (app runs locally)
+│   └── docker-compose.prod.yml # full stack: app + databases
+└── Makefile                    # shorthand commands for both environments
 ```
 
 Each provider gets its own `Dockerfile` inside `docker/<provider>/`. This lets
