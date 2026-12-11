@@ -1,0 +1,13 @@
+{
+  "editor.formatOnSave": true,
+  "json.schemas": [
+    {
+      "fileMatch": ["config/models/*.json"],
+      "url": "./.codabra/schemas/model.schema.json"
+    },
+    {
+      "fileMatch": ["codabra.json"],
+      "url": "./.codabra/schemas/codabra.schema.json"
+    }
+  ]
+}

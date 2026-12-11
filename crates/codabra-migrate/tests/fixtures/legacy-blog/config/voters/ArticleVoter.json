@@ -1,0 +1,16 @@
+{
+  "name": "ArticleVoter",
+  "rules": [
+    {
+      "methods": ["GET"],
+      "resource": "Article"
+    },
+    {
+      "methods": ["DELETE", "PUT"],
+      "resource": "Article",
+      "condition": {
+        "self": true
+      }
+    }
+  ]
+}

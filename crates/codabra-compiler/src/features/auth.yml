@@ -1,0 +1,24 @@
+# Accounts, sign-up, sign-in and sessions.
+models:
+  Account:
+    timestamps: true
+    fields:
+      email:
+        type: string
+        unique: true
+        rules: [email]
+      password:
+        type: password
+        rules:
+          - min_length: 8
+
+auth:
+  model: Account
+  identifier: email
+  password: password
+
+endpoints:
+  POST /api/auth/register: account register
+  POST /api/auth/login: account login
+  POST /api/auth/logout: account logout
+  GET /api/auth/me: account me

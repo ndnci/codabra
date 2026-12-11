@@ -60,6 +60,14 @@ export default defineConfig({
         ],
       },
       {
+        text: 'Format 1 (preview)',
+        items: [
+          { text: 'Overview', link: '/format/overview' },
+          { text: 'Reference', link: '/format/reference' },
+          { text: 'Migrating from 0.2', link: '/format/migrate' },
+        ],
+      },
+      {
         text: 'CLI',
         items: [{ text: 'Commands', link: '/cli/commands' }],
       },

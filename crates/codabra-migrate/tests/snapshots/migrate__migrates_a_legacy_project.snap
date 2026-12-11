@@ -1,0 +1,162 @@
+---
+source: crates/codabra-migrate/tests/migrate.rs
+expression: render(&migration)
+---
+=== codabra.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/codabra.schema.json
+version: 1
+features: [auth]
+targets:
+  nextjs:
+    output: apps/web
+    database: sqlite
+    options: { orm: drizzle }
+  go: { database: sqlite }
+
+=== codabra/models/Article.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+models:
+  Article:
+    fields:
+      title:
+        type: string
+        rules: [not_blank]
+      body: string?
+      published: { type: bool, default: false }
+      createdAt: { type: datetime, default: now, readonly: true }
+      userId: uuid?
+
+=== codabra/models/User.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+models:
+  User:
+    fields:
+      email:
+        type: string
+        rules: [not_blank, email]
+      name:
+        type: string
+        rules: [not_blank]
+      createdAt: { type: datetime, default: now, readonly: true }
+
+=== codabra/policies/ArticleVoter.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+policies:
+  ArticleVoter:
+    model: Article
+    rules:
+      - allow: read
+      - allow: [delete, update]
+        when: resource.userId == user.id
+
+=== codabra/functions/PublishArticle.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+functions:
+  PublishArticle:
+    params: { id: uuid }
+    returns: Article
+    steps:
+      - update: Article
+        id: id
+        data: { published: true }
+        as: result
+      - return: result
+
+=== codabra/functions/WelcomeUser.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+functions:
+  WelcomeUser:
+    params: { email: string }
+    steps:
+      - if: email != ''
+        then:
+          - create: Article
+            data: { title: "'Welcome'", published: false }
+            as: result
+
+=== codabra/events/UserEvents.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+functions:
+  OnUserCreated:
+    description: Calls WelcomeUser when a User is created.
+    params: { record: User }
+    steps:
+      - call: WelcomeUser
+        args: { email: record.email }
+events: { User.created: OnUserCreated }
+
+=== codabra/endpoints/Articles.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+endpoints:
+  GET /api/articles: list Article
+  POST /api/articles: { create: Article, auth: true }
+  GET /api/articles/:id: get Article
+  DELETE /api/articles/:id: { delete: Article, auth: true, policy: ArticleVoter }
+  POST /api/articles/:id/publish: { run: PublishArticle, auth: true }
+
+=== codabra/endpoints/Users.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+endpoints:
+  GET /api/users: list User
+  POST /api/users: create User
+  GET /api/users/:id: get User
+  PUT /api/users/:id: update User
+  DELETE /api/users/:id: delete User
+
+=== codabra/views/LoginPage.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+views:
+  LoginPage:
+    path: /login
+    root:
+      type: form
+      endpoint: POST /api/auth/login
+      children:
+        - { type: heading, label: Sign in to your account }
+        - { type: email, label: Email address, field: email }
+        - { type: password, label: Password, field: password }
+        - { type: button, label: Sign in }
+
+=== codabra/views/UserListPage.yml
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+views:
+  UserListPage:
+    path: /users
+    root:
+      type: container
+      children:
+        - { type: heading, label: Users }
+        - { type: table, model: User }
+
+=== .vscode/settings.json
+{
+  "editor.formatOnSave": true
+}
+
+=== removed
+codabra.json
+config/models/Article.json
+config/models/User.json
+config/routes/Articles.json
+config/routes/Users.json
+config/views/LoginPage.json
+config/views/UserListPage.json
+config/functions/PublishArticle.json
+config/functions/WelcomeUser.json
+config/events/UserEvents.json
+config/voters/ArticleVoter.json
+config/README.md
+.codabra/schemas/codabra.schema.json
+.codabra/schemas/model.schema.json
+.codabra/schemas/route.schema.json
+.codabra/schemas/view.schema.json
+
+=== notes
+- `auth` was added to `features`: routes require authentication or voters check accounts, which now come from the auth feature (real sessions instead of the user id as bearer token)
+- target `go`: the in-memory store is gone; data is now kept in SQLite
+- Article.userId: now a uuid, the type of account ids
+- User.created: OnUserCreated passes the fields of the record to WelcomeUser
+- DELETE /api/articles/:id: now deletes the Article record (the model of the other routes on this path); it used to do nothing
+- DELETE /api/users/:id: now deletes the User record (the model of the other routes on this path); it used to do nothing
+- view LoginPage: the form now signs in through POST /api/auth/login
+- .vscode/settings.json: the entries for the old schemas are removed; the new files name their schema on their first line

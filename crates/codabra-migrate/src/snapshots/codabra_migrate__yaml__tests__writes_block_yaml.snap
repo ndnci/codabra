@@ -1,0 +1,17 @@
+---
+source: crates/codabra-migrate/src/yaml.rs
+expression: text
+---
+models:
+  User:
+    fields:
+      email: string
+      age: { type: int, optional: true }
+steps:
+  - find: User
+    where: { id: id }
+    as: user
+  - return: "'yes'"
+list: [a, b]
+text: "a: b"
+flag: "true"

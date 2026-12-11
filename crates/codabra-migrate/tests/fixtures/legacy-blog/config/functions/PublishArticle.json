@@ -1,0 +1,22 @@
+{
+  "name": "PublishArticle",
+  "params": {
+    "id": "uuid"
+  },
+  "steps": [
+    {
+      "type": "update",
+      "model": "Article",
+      "where": {
+        "id": "$id"
+      },
+      "data": {
+        "published": true
+      }
+    },
+    {
+      "type": "return",
+      "value": "$result"
+    }
+  ]
+}
