@@ -99,7 +99,7 @@ pub fn render_target(root: &Path, application: &Application, name: &str, spec: &
     if !unsupported.is_empty() {
         return Err(EngineError::Unsupported { target: name.into(), pack: pack_name.into(), items: unsupported });
     }
-    let output = spec.output.clone().unwrap_or_else(|| format!("apps/{name}")).replace('\\', "/").trim_end_matches('/').to_owned();
+    let output = output_dir(name, spec);
     let target = context::TargetInfo {
         name: name.into(),
         pack: pack_name.into(),
@@ -112,4 +112,44 @@ pub fn render_target(root: &Path, application: &Application, name: &str, spec: &
     let context = context::build(application, &target, &pack.manifest.versions, &names);
     let files = render::render(&pack, &context)?;
     Ok(TargetOutput { name: name.into(), pack: pack_name.into(), revision: info.revision, output, files })
+}
+
+/// The output directory of a target, relative to the project root, with `/` separators.
+fn output_dir(name: &str, spec: &TargetSpec) -> String {
+    spec.output.clone().unwrap_or_else(|| format!("apps/{name}")).replace('\\', "/").trim_end_matches('/').to_owned()
+}
+
+/// A target of a project as the commands that build and run it see it.
+#[derive(Debug, Clone)]
+pub struct Target {
+    pub name: String,
+    pub pack: Pack,
+    /// Output directory, relative to the project root, with `/` separators.
+    pub output: String,
+    pub port: u16,
+}
+
+impl Target {
+    /// Finds the pack of a target and where it writes.
+    pub fn resolve(root: &Path, name: &str, spec: &TargetSpec) -> Result<Target, EngineError> {
+        let pack = Pack::find(root, spec.target.as_deref().unwrap_or(name))?;
+        let port = spec.port.unwrap_or(pack.manifest.pack.default_port);
+        Ok(Target { name: name.into(), output: output_dir(name, spec), port, pack })
+    }
+
+    /// The pack's command `name` (`install`, `dev`, `build`, `test`), with `{{ target.port }}`
+    /// and `{{ versions.x }}` filled in; `None` when the pack has no such command.
+    pub fn command(&self, name: &str) -> Result<Option<String>, EngineError> {
+        let Some(command) = self.pack.manifest.commands.get(name) else {
+            return Ok(None);
+        };
+        let context = minijinja::context! {
+            target => minijinja::context! { name => &self.name, port => self.port, output => &self.output },
+            versions => minijinja::Value::from_pairs(self.pack.manifest.versions.clone()),
+        };
+        minijinja::Environment::new()
+            .render_str(command, context)
+            .map(Some)
+            .map_err(|error| EngineError::InvalidPack { pack: self.pack.name().into(), message: format!("commands.{name}: {error}") })
+    }
 }

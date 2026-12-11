@@ -53,6 +53,10 @@ relations = ["belongs_to"]
 actions = ["list", "get", "create", "update", "delete"]
 auth = false
 
+[commands]            # run in the output directory by `codabra dev` (optional)
+install = "go mod download"
+dev = "go run ."      # may use {{ target.port }} and {{ versions.x }}; PORT is set too
+
 [check]               # how the conformance suite checks the code (optional)
 image = "golang:{{ versions.go }}-alpine"
 command = 'test -z "$(gofmt -l .)" && go vet ./...'

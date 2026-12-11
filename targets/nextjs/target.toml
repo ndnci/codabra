@@ -22,8 +22,6 @@ react-dom = "npm:react-dom"
 "@types/react" = "npm:@types/react"
 
 [commands]
-install = "npm install"
-dev = "npm run dev"
 build = "npm run build"
 
 # Every file is listed: the node pack's runtime and application modules under src/server, and

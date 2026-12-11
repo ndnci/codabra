@@ -58,6 +58,14 @@ This file is managed with
 - Add the conformance suite (`conformance/`): one application and HTTP tests
   that every target must pass in Docker, run by CI.
 - Narrow optional values through `and`, `or` and `not` in conditions.
+- Add `codabra create`, which starts a project with a starter specification and
+  generates it, and `codabra add-target`, which adds a target to `codabra.yml`
+  while keeping the rest of the file.
+- Add `codabra dev`, which installs a target's dependencies when they change and
+  starts its development server, and `codabra build`, which builds its Docker
+  image.
+- Add `codabra upgrade`, which installs the latest release and regenerates the
+  project.
 - Target names in `codabra.yml` are checked against the available packs instead
   of a fixed list.
 
