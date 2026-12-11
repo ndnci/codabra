@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 namespace App;
 
-/** The API of {{ app.name }}, generated from its Codabra specification. */
+/** The core of the {{ app.name }} API, generated from its Codabra specification: the database and the transaction around each request. */
 final class App
 {
     private const array SCHEMA = [
@@ -26,22 +26,6 @@ final class App
 )',
 {% endif %}
     ];
-
-    /**
-     * The endpoints: method, path pattern, shape (0 for a literal segment, 1 for a parameter),
-     * whether they require authentication, whether they read a body, and their handler.
-     *
-     * @return list<array{string, string, string, bool, bool, callable(Ctx, Rt\Request): array{0: int, 1?: mixed}}>
-     */
-    private static function routes(): array
-    {
-        return [
-{% for e in app.endpoints %}
-{% set handler %}{% if e.action.kind == "account" %}Auth::class{% elif e.action.kind == "run" %}Functions::class{% else %}Model\{{ e.model }}::class{% endif %}{% endset %}
-            ['{{ e.method }}', '{{ "{" }}^{% for segment in e.segments %}/{% if segment.param %}(?<{{ segment.param }}>[^/]+){% else %}{{ segment.literal | replace(".", "\\.") }}{% endif %}{% else %}/{% endfor %}${{ "}" }}D', '{% for segment in e.segments %}{{ "1" if segment.param else "0" }}{% endfor %}', {{ "true" if e.auth else "false" }}, {{ "true" if e.method in ["POST", "PUT", "PATCH"] else "false" }}, [{{ handler }}, 'handle{{ e.name | pascal }}']],
-{% endfor %}
-        ];
-    }
 
     /** Opens the database DATABASE_PATH (data/app.db by default). */
     public static function connect(): \PDO
@@ -68,64 +52,14 @@ final class App
         }
     }
 
-    /** Serves the current request. A request no endpoint matches answers 404. */
-    public static function handle(): void
-    {
-        ini_set('display_errors', '0');
-        ini_set('default_mimetype', '');
-        header_remove('X-Powered-By');
-        set_error_handler(static function (int $level, string $message, string $file, int $line): never {
-            throw new \ErrorException($message, 0, $level, $file, $line);
-        });
-        try {
-            $result = self::dispatch();
-            if (count($result) === 1) {
-                http_response_code($result[0]);
-            } else {
-                Rt\write_json($result[0], $result[1] ?? null);
-            }
-        } catch (\Throwable $error) {
-            Rt\write_error($error);
-        }
-    }
-
-    /** @return array{0: int, 1?: mixed} */
-    private static function dispatch(): array
-    {
-        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-        $method = $method === 'HEAD' ? 'GET' : $method;
-        $path = parse_url(is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
-        $path = is_string($path) ? $path : '/';
-        $routes = self::routes();
-        usort($routes, static fn (array $a, array $b): int => strcmp($a[2], $b[2]));
-        foreach ($routes as [$routeMethod, $pattern, , $auth, $body, $handler]) {
-            if ($routeMethod !== $method || preg_match($pattern, $path, $matches) !== 1) {
-                continue;
-            }
-            $params = [];
-            foreach ($matches as $name => $value) {
-                if (is_string($name)) {
-                    $params[$name] = rawurldecode($value);
-                }
-            }
-            return self::run($auth, $body, $handler, $params);
-        }
-        throw Rt\Messages::notFound();
-    }
-
     /**
-     * Runs a handler in a transaction, committed only when it succeeds.
+     * Runs a handler in a transaction, committed only when it succeeds{{ ", after finding the account of the request" if app.auth }}.
      *
      * @param callable(Ctx, Rt\Request): array{0: int, 1?: mixed} $handler
-     * @param array<string, string> $params
      * @return array{0: int, 1?: mixed}
      */
-    private static function run(bool $auth, bool $body, callable $handler, array $params): array
+    public static function run(\PDO $db, Rt\Request $req, bool $auth, callable $handler): array
     {
-        $query = is_string($_SERVER['QUERY_STRING'] ?? null) ? $_SERVER['QUERY_STRING'] : '';
-        $authorization = is_string($_SERVER['HTTP_AUTHORIZATION'] ?? null) ? $_SERVER['HTTP_AUTHORIZATION'] : '';
-        $req = new Rt\Request($params, $query, $body ? Rt\Body::parse(Rt\read_body()) : new Rt\Body(), $authorization);
-        $db = self::connect();
         $db->exec('BEGIN IMMEDIATE');
         try {
             $c = new Ctx($db);

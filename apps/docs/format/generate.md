@@ -25,11 +25,13 @@ manifests.
 
 ## Available targets
 
-| Pack   | Runtime                            | Database                |
-| ------ | ---------------------------------- | ----------------------- |
-| `go`   | Go 1.27, `net/http`                | SQLite (pure Go driver) |
-| `node` | Node.js 26, Express 5 (TypeScript) | SQLite (`node:sqlite`)  |
-| `php`  | PHP 8.6, FrankenPHP 1.14           | SQLite (PDO)            |
+| Pack      | Runtime                                | Database                |
+| --------- | -------------------------------------- | ----------------------- |
+| `go`      | Go 1.27, `net/http`                    | SQLite (pure Go driver) |
+| `node`    | Node.js 26, Express 5 (TypeScript)     | SQLite (`node:sqlite`)  |
+| `php`     | PHP 8.6, FrankenPHP 1.14               | SQLite (PDO)            |
+| `nextjs`  | Next.js 16 route handlers (TypeScript) | SQLite (`node:sqlite`)  |
+| `symfony` | Symfony 8.2 on FrankenPHP              | SQLite (PDO)            |
 
 The generated application is complete: storage with a schema created at start,
 validation, authentication with Argon2id passwords and bearer sessions,

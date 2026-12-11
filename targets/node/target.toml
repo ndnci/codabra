@@ -169,6 +169,10 @@ source = "src/app/app.ts.j2"
 path = "src/app/app.ts"
 
 [[files]]
+source = "src/app/routes.ts.j2"
+path = "src/app/routes.ts"
+
+[[files]]
 source = "src/app/model.ts.j2"
 path = "src/app/{{ model.name | kebab }}.ts"
 each = "models"

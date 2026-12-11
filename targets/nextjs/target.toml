@@ -1,0 +1,133 @@
+# The Next.js target: the API of the node pack served by Next.js route handlers (App Router),
+# one route file per path, built as a standalone server. It extends the node pack: same runtime,
+# models, functions and policies, with SQLite through node:sqlite.
+[pack]
+name = "nextjs"
+extends = "node"
+title = "Next.js"
+description = "HTTP API in TypeScript with Next.js route handlers and SQLite"
+revision = 1
+default_port = 3000
+
+[versions]
+next = "16.5.1"
+react = "19.3.1"
+react-dom = "19.3.1"
+"@types/react" = "19.3.3"
+
+[commands]
+install = "npm install"
+dev = "npm run dev"
+build = "npm run build"
+
+# Every file is listed: the node pack's runtime and application modules under src/server, and
+# Next.js files in place of the Express server.
+[[files]]
+source = "package.json.j2"
+path = "package.json"
+
+[[files]]
+source = "package-lock.json.j2"
+path = "package-lock.json"
+
+[[files]]
+source = "tsconfig.json"
+path = "tsconfig.json"
+
+[[files]]
+source = "next.config.ts"
+path = "next.config.ts"
+
+[[files]]
+source = "Dockerfile.j2"
+path = "Dockerfile"
+
+[[files]]
+source = "gitignore"
+path = ".gitignore"
+
+[[files]]
+source = "dockerignore"
+path = ".dockerignore"
+
+[[files]]
+source = "src/app/route.ts.j2"
+path = "src/app{% for segment in route.segments %}/{{ '[' ~ segment.param ~ ']' if segment.param else segment.literal }}{% endfor %}/route.ts"
+each = "routes"
+
+# Any other path answers the shared 404: an optional catch-all, or a plain one when the
+# application has a route at the root.
+[[files]]
+source = "src/app/unmatched.ts"
+path = "src/app/[[...unmatched]]/route.ts"
+when = "not (app.routes | selectattr('path', 'eq', '/') | list)"
+
+[[files]]
+source = "src/app/unmatched.ts"
+path = "src/app/[...unmatched]/route.ts"
+when = "app.routes | selectattr('path', 'eq', '/') | list"
+
+[[files]]
+source = "src/server/http.ts"
+path = "src/server/http.ts"
+
+[[files]]
+source = "src/app/app.ts.j2"
+path = "src/server/app.ts"
+
+[[files]]
+source = "src/app/model.ts.j2"
+path = "src/server/{{ model.name | kebab }}.ts"
+each = "models"
+
+[[files]]
+source = "src/app/enums.ts.j2"
+path = "src/server/enums.ts"
+when = "app.enums"
+
+[[files]]
+source = "src/app/auth.ts.j2"
+path = "src/server/auth.ts"
+when = "app.auth"
+
+[[files]]
+source = "src/app/functions.ts.j2"
+path = "src/server/functions.ts"
+when = "app.functions or (app.endpoints | selectattr('action.kind', 'eq', 'run') | list)"
+
+[[files]]
+source = "src/app/policies.ts.j2"
+path = "src/server/policies.ts"
+when = "app.policies"
+
+[[files]]
+source = "src/rt/index.ts"
+path = "src/rt/index.ts"
+
+[[files]]
+source = "src/rt/errors.ts"
+path = "src/rt/errors.ts"
+
+[[files]]
+source = "src/rt/messages.ts.j2"
+path = "src/rt/messages.ts"
+
+[[files]]
+source = "src/rt/body.ts"
+path = "src/rt/body.ts"
+
+[[files]]
+source = "src/rt/values.ts"
+path = "src/rt/values.ts"
+
+[[files]]
+source = "src/rt/rules.ts"
+path = "src/rt/rules.ts"
+
+[[files]]
+source = "src/rt/db.ts"
+path = "src/rt/db.ts"
+
+[[files]]
+source = "src/rt/auth.ts"
+path = "src/rt/auth.ts"
