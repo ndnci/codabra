@@ -42,11 +42,28 @@ impl Compilation {
 /// `packs` names the target packs a target may use.
 pub fn compile_dir(root: &Path, packs: &[String]) -> Result<Compilation, LoadError> {
     match codabra_config::load(root) {
-        Ok(project) => Ok(compile(&project, packs)),
+        Ok(project) => {
+            let mut compilation = compile(&project, packs);
+            locate_lines(root, &mut compilation.diagnostics);
+            Ok(compilation)
+        }
         Err(LoadError::Invalid(errors)) => {
             Ok(Compilation { application: None, diagnostics: errors.into_iter().map(Diagnostic::from).collect() })
         }
         Err(error) => Err(error),
+    }
+}
+
+/// Gives a line to the diagnostics found after parsing, which know only the path of their
+/// value, by finding that path in the text of their file.
+fn locate_lines(root: &Path, diagnostics: &mut [Diagnostic]) {
+    let mut texts: std::collections::HashMap<PathBuf, Option<String>> = std::collections::HashMap::new();
+    for diagnostic in diagnostics.iter_mut().filter(|diagnostic| diagnostic.line.is_none() && !diagnostic.path.is_empty()) {
+        let text = texts.entry(diagnostic.file.clone()).or_insert_with(|| std::fs::read_to_string(root.join(&diagnostic.file)).ok());
+        if let Some((line, column)) = text.as_deref().and_then(|text| codabra_config::locate(text, &diagnostic.path)) {
+            diagnostic.line = Some(line);
+            diagnostic.column = Some(column);
+        }
     }
 }
 

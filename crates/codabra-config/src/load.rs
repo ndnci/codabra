@@ -93,6 +93,36 @@ pub fn project_file(dir: &Path) -> Option<PathBuf> {
     PROJECT_FILES.iter().map(|name| dir.join(name)).find(|path| path.is_file())
 }
 
+/// The files of the project whose `codabra.yml` is in `root`, relative to it: the project file,
+/// then the specification files of the included directories in path order. Unlike [`load`] it
+/// reads no specification file, so it lists them even when they have errors; an unreadable
+/// `include` falls back to the default directory.
+pub fn source_files(root: &Path) -> Vec<PathBuf> {
+    let Some(file_path) = project_file(root) else {
+        return Vec::new();
+    };
+    let include = std::fs::read_to_string(&file_path)
+        .ok()
+        .and_then(|text| serde_norway::from_str::<serde_norway::Value>(&text).ok())
+        .and_then(|value| value.get("include").and_then(|include| include.as_sequence()).cloned())
+        .map(|list| list.iter().filter_map(|item| item.as_str().map(str::to_owned)).collect::<Vec<_>>())
+        .unwrap_or_else(|| vec![DEFAULT_INCLUDE.to_string()]);
+    let mut files = vec![relative(root, &file_path)];
+    for directory in include {
+        let path = Path::new(&directory);
+        if path.is_absolute() || path.components().any(|component| matches!(component, Component::ParentDir)) {
+            continue;
+        }
+        let absolute = root.join(path);
+        if absolute.is_dir()
+            && let Ok(found) = document_files(&absolute)
+        {
+            files.extend(found.iter().map(|file| relative(root, file)).filter(|file| !files.contains(file)).collect::<Vec<_>>());
+        }
+    }
+    files
+}
+
 /// Reads the project whose `codabra.yml` is in `root`. Every file is read, and every problem
 /// is reported, before returning an error.
 pub fn load(root: &Path) -> Result<Project, LoadError> {
@@ -292,6 +322,21 @@ mod tests {
         assert_eq!(files, ["codabra.yml", "codabra/a/c.json", "codabra/b.yml", "codabra/empty.yml"]);
         assert!(project.documents[0].document.models.contains_key("User"));
         assert!(project.documents[3].document.is_empty());
+    }
+
+    #[test]
+    fn lists_the_source_files_even_when_they_are_invalid() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "codabra.yml", "version: 1\nunknown: [\ninclude: [spec]\n");
+        write(dir.path(), "codabra/a.yml", "modls: {}\n");
+        write(dir.path(), "spec/b.yml", "models: {}\n");
+        let files: Vec<_> = source_files(dir.path()).iter().map(|file| file.to_string_lossy().replace('\\', "/")).collect();
+        assert_eq!(files, ["codabra.yml", "codabra/a.yml"], "an unreadable project file falls back to codabra/");
+
+        write(dir.path(), "codabra.yml", "version: 1\ninclude: [spec, codabra]\n");
+        let files: Vec<_> = source_files(dir.path()).iter().map(|file| file.to_string_lossy().replace('\\', "/")).collect();
+        assert_eq!(files, ["codabra.yml", "spec/b.yml", "codabra/a.yml"]);
+        assert!(source_files(&dir.path().join("spec")).is_empty());
     }
 
     #[test]

@@ -2,4 +2,4 @@
 source: crates/codabra-compiler/tests/compile.rs
 expression: diagnostics(&compilation)
 ---
-error: codabra/b.yml: models.User: the model `User` is already defined in codabra/a.yml
+error: codabra/b.yml:2:3: models.User: the model `User` is already defined in codabra/a.yml

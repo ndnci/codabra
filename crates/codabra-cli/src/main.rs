@@ -1,9 +1,5 @@
 //! The `codabra` command.
 
-mod report;
-mod run;
-mod scaffold;
-
 use std::fs;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
@@ -11,6 +7,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 use clap::{Parser, Subcommand, ValueEnum};
+use codabra_cli::{report, run, scaffold};
 use codabra_compiler::Compilation;
 
 /// Describe an application once, in YAML, and generate it in the language you choose.

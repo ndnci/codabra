@@ -52,6 +52,20 @@ const GITIGNORE: &str = "# Local state of `codabra dev`.\n/.codabra/dev.json\n";
 /// Writes a new project in `dir`: `codabra.yml`, a starter specification and a `.gitignore`.
 /// Returns the targets it declares.
 pub fn create(dir: &Path, packs: &[String]) -> anyhow::Result<Vec<String>> {
+    create_with(dir, packs, &[])
+}
+
+/// [`create`], with built-in features besides `auth` (which the starter specification needs).
+pub fn create_with(dir: &Path, packs: &[String], features: &[String]) -> anyhow::Result<Vec<String>> {
+    let mut enabled = vec!["auth".to_owned()];
+    for feature in features {
+        if !codabra_config::KNOWN_FEATURES.contains(&feature.as_str()) {
+            bail!("there is no feature `{feature}` (features: {})", codabra_config::KNOWN_FEATURES.join(", "));
+        }
+        if !enabled.contains(feature) {
+            enabled.push(feature.clone());
+        }
+    }
     if dir.exists() && fs::read_dir(dir).with_context(|| format!("cannot read {}", dir.display()))?.next().is_some() {
         bail!("{} is not empty: choose a new directory", dir.display());
     }
@@ -67,7 +81,7 @@ pub fn create(dir: &Path, packs: &[String]) -> anyhow::Result<Vec<String>> {
 
     let name = dir.file_name().map(|name| codabra_ir::naming::kebab_case(&name.to_string_lossy())).unwrap_or_default();
     let name = if name.is_empty() { "app".to_owned() } else { name };
-    let mut text = format!("{PROJECT_SCHEMA}\nversion: 1\nname: {name}\nfeatures: [auth]\n\ntargets:\n");
+    let mut text = format!("{PROJECT_SCHEMA}\nversion: 1\nname: {name}\nfeatures: [{}]\n\ntargets:\n", enabled.join(", "));
     let mut ports = Vec::new();
     for pack in &packs {
         let port = free_port(Pack::find(dir, pack)?.manifest.pack.default_port, &ports);
@@ -119,6 +133,7 @@ fn free_port(port: u16, used: &[u16]) -> u16 {
 }
 
 /// What `add-target` adds.
+#[derive(Debug)]
 pub struct NewTarget<'a> {
     pub pack: &'a str,
     pub name: Option<&'a str>,
@@ -221,6 +236,18 @@ mod tests {
 
     fn entry() -> Vec<String> {
         vec!["web:".into(), "  target: nextjs".into(), "  port: 3001".into()]
+    }
+
+    #[test]
+    fn creates_a_project_with_more_features() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let project = dir.join("Shop Front");
+        create_with(&project, &["go".to_owned()], &["comments".to_owned(), "auth".to_owned()]).unwrap();
+        let text = fs::read_to_string(project.join("codabra.yml")).unwrap();
+        assert!(text.contains("name: shop-front\nfeatures: [auth, comments]\n"), "{text}");
+        assert!(create_with(&dir.join("other"), &["go".to_owned()], &["chat".to_owned()]).is_err());
+        assert!(create(&project, &["go".to_owned()]).is_err(), "the directory is not empty");
     }
 
     #[test]

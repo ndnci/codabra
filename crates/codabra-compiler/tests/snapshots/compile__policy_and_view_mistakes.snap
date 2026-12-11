@@ -2,10 +2,10 @@
 source: crates/codabra-compiler/tests/compile.rs
 expression: "errors(\"features: [auth]\\n\",\n\"\nmodels:\n  Page:\n    fields:\n      title: string\n      public: bool\npolicies:\n  PagePolicy:\n    model: Page\n    rules:\n      - allow: [read, write]\n        when: resource.public or user.role == 'admin'\n      - allow: create\n        when: resource.public\n      - allow: update\n        when: owner\nresources:\n  Page:\n    policy: PagePolicy\nviews:\n  PageList:\n    root:\n      type: tabel\n  NewPage:\n    root:\n      type: form\n      endpoint: POST /api/pages\n      children:\n        - { type: input, field: titel }\n        - { type: text, field: title }\n\")"
 ---
-error: codabra/spec.yml: policies.PagePolicy.rules[0].allow: unknown action `write` (actions: read, create, update, delete)
-error: codabra/spec.yml: policies.PagePolicy.rules[0].when: Account has no field `role` (column 20 of `resource.public or user.role == 'admin'`)
-error: codabra/spec.yml: policies.PagePolicy.rules[1].when: a rule that allows `create` cannot use `resource`: the record does not exist yet (put `create` in a rule of its own)
-error: codabra/spec.yml: policies.PagePolicy.rules[2].when: `owner` needs an owner field on Page (set `owner` on the model Page)
-error: codabra/spec.yml: views.PageList.root.type: unknown component type `tabel` (types: container, flex, heading, text, card, list, table, form, input, email, password, select, button)
-error: codabra/spec.yml: views.NewPage.root.children[0].field: `POST /api/pages` does not accept a field `titel`
-error: codabra/spec.yml: views.NewPage.root.children[1].field: `field` applies to inputs, not text
+error: codabra/spec.yml:11:9: policies.PagePolicy.rules[0].allow: unknown action `write` (actions: read, create, update, delete)
+error: codabra/spec.yml:12:9: policies.PagePolicy.rules[0].when: Account has no field `role` (column 20 of `resource.public or user.role == 'admin'`)
+error: codabra/spec.yml:14:9: policies.PagePolicy.rules[1].when: a rule that allows `create` cannot use `resource`: the record does not exist yet (put `create` in a rule of its own)
+error: codabra/spec.yml:16:9: policies.PagePolicy.rules[2].when: `owner` needs an owner field on Page (set `owner` on the model Page)
+error: codabra/spec.yml:23:7: views.PageList.root.type: unknown component type `tabel` (types: container, flex, heading, text, card, list, table, form, input, email, password, select, button)
+error: codabra/spec.yml:29:11: views.NewPage.root.children[0].field: `POST /api/pages` does not accept a field `titel`
+error: codabra/spec.yml:30:11: views.NewPage.root.children[1].field: `field` applies to inputs, not text

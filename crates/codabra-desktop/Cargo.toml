@@ -1,0 +1,32 @@
+[package]
+name = "codabra-desktop"
+description = "Codabra's desktop application: create, explore and edit projects, built with GPUI"
+version.workspace = true
+edition.workspace = true
+# GPUI needs Rust 1.100 (its macros use str::trim_prefix); the rest of the workspace builds with 1.88.
+rust-version = "1.100"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "codabra-desktop"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+codabra-cli.workspace = true
+codabra-compiler.workspace = true
+codabra-config.workspace = true
+codabra-engine.workspace = true
+codabra-ir.workspace = true
+codabra-migrate.workspace = true
+# GPUI is still evolving: pinned to an exact release, published on crates.io.
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

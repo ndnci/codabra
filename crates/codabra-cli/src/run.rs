@@ -78,6 +78,7 @@ pub fn build(root: &Path, project: &Project, target: &Target, tag: Option<&str>)
 }
 
 /// How this binary was installed, and so how it is replaced.
+#[derive(Debug)]
 pub enum Installation {
     /// Through npm: npm replaces it.
     Npm { global: bool },
