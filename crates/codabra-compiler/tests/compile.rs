@@ -210,6 +210,16 @@ views:
       children:
         - { type: input, field: titel }
         - { type: text, field: title }
+  SignIn:
+    root:
+      type: form
+      children:
+        - { type: email, field: email }
+  Loose:
+    root:
+      type: container
+      children:
+        - { type: email, field: email }
 "
     ));
 }

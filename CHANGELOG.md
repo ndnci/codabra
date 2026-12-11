@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 Each release has a section, named after its version, which becomes the notes of
 its GitHub release.
 
+## 0.3.1
+
+- `codabra migrate` turns a form without a route that asks for a password into a
+  sign-in form even when no route required authentication: it adds the `auth`
+  feature and submits the form to `POST /api/auth/login`, so the migrated
+  project compiles.
+- A form without an endpoint is reported once: its inputs are no longer also
+  reported as outside a form. Messages use "an" before a vowel ("an email").
+
 ## 0.3.0
 
 Codabra is rewritten in Rust: one static binary, no Node.js needed.

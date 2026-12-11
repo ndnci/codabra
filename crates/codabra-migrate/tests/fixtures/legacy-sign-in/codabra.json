@@ -1,0 +1,10 @@
+{
+  "$schema": "./.codabra/schemas/codabra.schema.json",
+  "providers": [
+    {
+      "provider": "nextjs",
+      "orm": "drizzle",
+      "database": "sqlite"
+    }
+  ]
+}

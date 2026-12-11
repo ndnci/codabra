@@ -143,7 +143,18 @@ impl Converter<'_> {
     }
 
     fn uses_auth(&self) -> bool {
-        self.legacy.routes.iter().any(|route| route.value.auth) || !self.legacy.voters.is_empty()
+        self.legacy.routes.iter().any(|route| route.value.auth) || !self.legacy.voters.is_empty() || self.has_sign_in_form()
+    }
+
+    /// A form that submits nowhere and asks for a password: a sign-in form, which the auth
+    /// feature serves with `POST /api/auth/login`.
+    fn has_sign_in_form(&self) -> bool {
+        fn sign_in(component: &Component) -> bool {
+            let mut children = component.fields.iter().chain(&component.children);
+            (component.kind == "form" && component.route.is_none() && children.clone().any(|child| child.kind == "password"))
+                || children.any(sign_in)
+        }
+        self.legacy.views.iter().any(|view| sign_in(&view.value.root))
     }
 
     fn settings(&mut self) {
@@ -151,7 +162,11 @@ impl Converter<'_> {
         let mut features = legacy.features.clone();
         if self.uses_auth() && !features.iter().any(|feature| feature == "auth") {
             features.insert(0, "auth".into());
-            self.note("`auth` was added to `features`: routes require authentication or voters check accounts, which now come from the auth feature (real sessions instead of the user id as bearer token)");
+            if self.legacy.routes.iter().any(|route| route.value.auth) || !self.legacy.voters.is_empty() {
+                self.note("`auth` was added to `features`: routes require authentication or voters check accounts, which now come from the auth feature (real sessions instead of the user id as bearer token)");
+            } else {
+                self.note("`auth` was added to `features`: a view has a sign-in form, which now signs in through the auth feature's accounts and sessions");
+            }
         }
         let mut targets = IndexMap::new();
         for provider in &legacy.providers {

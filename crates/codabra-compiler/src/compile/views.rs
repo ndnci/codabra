@@ -74,8 +74,9 @@ impl Compiler<'_> {
         }
     }
 
-    /// A component and its children. `form` is the endpoint of the enclosing form.
-    fn component(&mut self, spec: &ComponentSpec, form: Option<&Endpoint>, at: &At) -> Option<Component> {
+    /// A component and its children. `form` is the enclosing form: `Some(None)` when that form
+    /// has no valid endpoint, already reported, so its inputs are not reported again.
+    fn component(&mut self, spec: &ComponentSpec, form: Option<Option<&Endpoint>>, at: &At) -> Option<Component> {
         let Some(kind) = ComponentKind::parse(&spec.kind) else {
             let names: Vec<&str> = ComponentKind::ALL.iter().map(|kind| kind.name()).collect();
             let help = did_you_mean(&spec.kind, names.iter().copied()).or_else(|| Some(format!("types: {}", names.join(", "))));
@@ -93,7 +94,7 @@ impl Compiler<'_> {
                 | ComponentKind::Button
         );
         if leaf && !spec.children.is_empty() {
-            self.sink.error(&at.key("children"), format!("a {} has no children", kind.name()));
+            self.sink.error(&at.key("children"), format!("{} {} has no children", article(kind.name()), kind.name()));
         }
 
         if let Some(model) = &spec.model {
@@ -129,7 +130,10 @@ impl Compiler<'_> {
                         self.sink.error(&at.key("endpoint"), format!("`{}` returns {model} records, not {declared}", endpoint.key()));
                     }
                     (Action::List { .. } | Action::Get { .. }, _) => {}
-                    _ => self.sink.error(&at.key("endpoint"), format!("a {} loads records: use a list or get endpoint", kind.name())),
+                    _ => self.sink.error(
+                        &at.key("endpoint"),
+                        format!("{} {} loads records: use a list or get endpoint", article(kind.name()), kind.name()),
+                    ),
                 },
                 ComponentKind::Form | ComponentKind::Button => {}
                 _ => self
@@ -143,19 +147,19 @@ impl Compiler<'_> {
         let input = matches!(kind, ComponentKind::Input | ComponentKind::Email | ComponentKind::Password | ComponentKind::Select);
         match (&spec.field, input) {
             (Some(field), true) => match form {
-                Some(form) if !form.body.iter().any(|param| param.name == *field) => {
+                Some(Some(form)) if !form.body.iter().any(|param| param.name == *field) => {
                     let help = did_you_mean(field, form.body.iter().map(|param| param.name.as_str()));
                     self.sink.error_help(&at.key("field"), format!("`{}` does not accept a field `{field}`", form.key()), help);
                 }
                 Some(_) => {}
-                None => self.sink.error(at, format!("a {} belongs inside a form", kind.name())),
+                None => self.sink.error(at, format!("{} {} belongs inside a form", article(kind.name()), kind.name())),
             },
-            (None, true) => self.sink.error(at, format!("a {} needs the `field` it edits", kind.name())),
+            (None, true) => self.sink.error(at, format!("{} {} needs the `field` it edits", article(kind.name()), kind.name())),
             (Some(_), false) => self.sink.error(&at.key("field"), format!("`field` applies to inputs, not {}", kind.name())),
             (None, false) => {}
         }
 
-        let child_form = if kind == ComponentKind::Form { endpoint.as_ref() } else { form };
+        let child_form = if kind == ComponentKind::Form { Some(endpoint.as_ref()) } else { form };
         let children: Vec<Component> = spec
             .children
             .iter()
@@ -173,6 +177,11 @@ impl Compiler<'_> {
             props: spec.props.clone(),
         })
     }
+}
+
+/// The indefinite article of a component type: "an email", "a form".
+fn article(word: &str) -> &'static str {
+    if word.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" }
 }
 
 /// `get  /api/users` as `GET /api/users`.
