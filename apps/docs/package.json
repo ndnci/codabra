@@ -10,7 +10,7 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
-    "@tabler/icons-vue": "^3.53.0",
+    "@tabler/icons-vue": "^3.55.0",
     "vitepress": "^1.5.0"
   }
 }
