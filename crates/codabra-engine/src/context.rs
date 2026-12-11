@@ -176,6 +176,7 @@ impl Builder<'_> {
             "writable": field.visibility.writable(),
             "rules": field.rules.iter().map(rule).collect::<Vec<_>>(),
             "is_column": field.is_column(),
+            "added_column": added_column(field, references.as_deref(), identifier),
             "required_on_create": field.required_on_create(),
             "is_identifier": identifier,
             "is_password": field.ty == Type::Password,
@@ -603,6 +604,45 @@ fn rule(rule: &Rule) -> Value {
         RuleKind::Pattern(pattern) => json!(pattern),
     };
     json!({ "rule": rule_name(&rule.kind), "value": value, "message": rule.message() })
+}
+
+/// How the application adds the column of `field` to a table an earlier version created: its
+/// SQLite definition, and whether rows already there would need a value the specification does
+/// not give (a required field without a constant default), in which case they cannot. `null`
+/// for the primary key, which every table has from the start.
+///
+/// SQLite adds no column that is UNIQUE (the application creates an index instead), NOT NULL
+/// without a default, or that REFERENCES another table with a default other than NULL.
+fn added_column(field: &Field, references: Option<&str>, identifier: bool) -> Value {
+    if field.generated == Some(Generated::Uuid) || !field.is_column() {
+        return Value::Null;
+    }
+    let affinity = match field.ty {
+        Type::Int | Type::Bool => "INTEGER",
+        Type::Float => "REAL",
+        _ => "TEXT",
+    };
+    let mut definition = affinity.to_owned();
+    let mut fills = false;
+    if !field.optional {
+        let literal = match &field.default {
+            Some(DefaultValue::String(text)) => Some(format!("'{}'", text.replace('\'', "''"))),
+            Some(DefaultValue::Int(n)) => Some(n.to_string()),
+            Some(DefaultValue::Float(n)) => Some(n.to_string()),
+            Some(DefaultValue::Bool(b)) => Some(if *b { "1" } else { "0" }.to_owned()),
+            Some(DefaultValue::Now) | None => None,
+        };
+        fills = literal.is_none();
+        let zero = if affinity == "TEXT" { "''" } else { "0" };
+        definition.push_str(&format!(" NOT NULL DEFAULT {}", literal.as_deref().unwrap_or(zero)));
+    }
+    if identifier {
+        definition.push_str(" COLLATE NOCASE");
+    }
+    if let (Some(table), true) = (references, field.optional) {
+        definition.push_str(&format!(" REFERENCES {table} (id) ON DELETE SET NULL"));
+    }
+    json!({ "definition": definition, "fills": fills })
 }
 
 fn default_value(value: &DefaultValue) -> Value {

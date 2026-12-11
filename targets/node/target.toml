@@ -5,7 +5,7 @@
 name = "node"
 title = "Node.js"
 description = "HTTP API in TypeScript with Express and SQLite"
-revision = 1
+revision = 2
 ir_version = 1
 default_port = 3000
 databases = ["sqlite"]

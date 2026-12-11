@@ -35,14 +35,82 @@ type Ctx struct {
 	depth int
 }
 
-// Migrate creates the tables that do not exist yet.
+// Migrate creates the tables that do not exist yet, and adds the columns that tables created
+// by an earlier version lack. A column removed from the specification stays, with its data.
 func (a *App) Migrate(ctx context.Context) error {
 	for _, statement := range schema {
 		if _, err := a.db.ExecContext(ctx, statement); err != nil {
 			return fmt.Errorf("migrate: %w", err)
 		}
 	}
+	existing := map[string]map[string]bool{}
+	for _, c := range columns {
+		names, ok := existing[c.table]
+		if !ok {
+			var err error
+			if names, err = a.columnNames(ctx, c.table); err != nil {
+				return fmt.Errorf("migrate: %w", err)
+			}
+			existing[c.table] = names
+		}
+		if names[c.name] {
+			continue
+		}
+		if c.fills {
+			var rows bool
+			if err := a.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+c.table+")").Scan(&rows); err != nil {
+				return fmt.Errorf("migrate: %w", err)
+			}
+			if rows {
+				return fmt.Errorf("migrate: %s has rows, and its new column %s has no value to give them: make the field optional or give it a default", c.table, c.name)
+			}
+		}
+		if _, err := a.db.ExecContext(ctx, "ALTER TABLE "+c.table+" ADD COLUMN "+c.name+" "+c.definition); err != nil {
+			return fmt.Errorf("migrate: %w", err)
+		}
+		if c.unique {
+			if _, err := a.db.ExecContext(ctx, "CREATE UNIQUE INDEX "+c.table+"_"+c.name+"_key ON "+c.table+" ("+c.name+")"); err != nil {
+				return fmt.Errorf("migrate: %w", err)
+			}
+		}
+		names[c.name] = true
+	}
 	return nil
+}
+
+func (a *App) columnNames(ctx context.Context, table string) (map[string]bool, error) {
+	rows, err := a.db.QueryContext(ctx, "SELECT name FROM pragma_table_info(?)", table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names[name] = true
+	}
+	return names, rows.Err()
+}
+
+// A column, with how to add it to a table an earlier version created; fills tells that rows
+// already there would need a value the specification does not give.
+type column struct {
+	table      string
+	name       string
+	definition string
+	fills      bool
+	unique     bool
+}
+
+var columns = []column{
+{% for model in app.models %}
+{% for field in model.fields if field.added_column %}
+	{"{{ model.table }}", "{{ field.column }}", {{ field.added_column.definition | tojson }}, {{ "true" if field.added_column.fills else "false" }}, {{ "true" if field.unique else "false" }}},
+{% endfor %}
+{% endfor %}
 }
 
 var schema = []string{

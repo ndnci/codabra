@@ -5,7 +5,7 @@
 name = "go"
 title = "Go"
 description = "HTTP API with net/http and SQLite"
-revision = 1
+revision = 2
 ir_version = 1
 default_port = 8080
 databases = ["sqlite"]
