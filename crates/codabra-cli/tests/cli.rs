@@ -97,3 +97,59 @@ fn writes_the_schemas() {
     let published = repository().join("apps/docs/public/schemas/spec.schema.json");
     assert_eq!(fs::read_to_string(dir.path().join("schemas/spec.schema.json")).unwrap(), fs::read_to_string(published).unwrap());
 }
+
+#[test]
+fn creates_a_project_and_adds_targets() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = codabra(&["create", "shop", "--target", "go", "--target", "node"], dir.path());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let root = dir.path().join("shop");
+    assert_eq!(
+        fs::read_to_string(root.join("codabra.yml")).unwrap(),
+        "# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/codabra.schema.json\n\
+         version: 1\nname: shop\nfeatures: [auth]\n\ntargets:\n  go:\n    port: 8080\n  node:\n    port: 3000\n"
+    );
+    assert!(root.join("apps/go/main.go").is_file());
+    assert!(root.join("apps/node/package.json").is_file());
+
+    let output = codabra(&["add-target", "nextjs", "--name", "web"], &root);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(fs::read_to_string(root.join("codabra.yml")).unwrap().ends_with("  web:\n    target: nextjs\n    port: 3001\n"));
+    assert!(root.join("apps/web/package.json").is_file());
+
+    let output = codabra(&["add-target", "php", "--port", "8080"], &root);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stderr(&output), "error: another target already uses port 8080\n");
+
+    let output = codabra(&["add-target", "cobol"], &root);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(!fs::read_to_string(root.join("codabra.yml")).unwrap().contains("cobol"));
+}
+
+#[test]
+fn create_asks_for_a_target_outside_a_terminal() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = codabra(&["create", "shop"], dir.path());
+    assert_eq!(output.status.code(), Some(2));
+    assert!(stderr(&output).starts_with("error: choose a target with --target (go, "), "{}", stderr(&output));
+    assert!(!dir.path().join("shop/codabra.yml").exists());
+}
+
+#[test]
+fn create_refuses_a_directory_in_use() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("notes.txt"), "mine").unwrap();
+    let output = codabra(&["create", ".", "--target", "go"], dir.path());
+    assert_eq!(output.status.code(), Some(2));
+    assert!(stderr(&output).contains("is not empty"), "{}", stderr(&output));
+}
+
+#[test]
+fn dev_needs_a_target_when_there_are_several() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = codabra(&["create", ".", "--target", "go", "--target", "php", "--no-generate"], dir.path());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let output = codabra(&["dev"], dir.path());
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stderr(&output), "error: the project has several targets: choose one with --target (go, php)\n");
+}

@@ -1,6 +1,8 @@
 //! The `codabra` command.
 
 mod report;
+mod run;
+mod scaffold;
 
 use std::fs;
 use std::io::IsTerminal;
@@ -40,6 +42,60 @@ enum Command {
         /// Shows what would change without writing anything.
         #[arg(long)]
         dry_run: bool,
+    },
+    /// Starts a new project in DIR, then generates it.
+    Create {
+        /// Directory of the new project; it must not exist or be empty.
+        #[arg(value_name = "DIR")]
+        path: PathBuf,
+        /// A target pack to generate (repeat the option for several); asked when not given.
+        #[arg(long = "target", value_name = "PACK")]
+        targets: Vec<String>,
+        /// Writes the project without generating it.
+        #[arg(long)]
+        no_generate: bool,
+    },
+    /// Adds a target to codabra.yml, then generates it.
+    AddTarget {
+        /// The target pack (`codabra targets` lists them).
+        #[arg(value_name = "PACK")]
+        pack: String,
+        /// Name of the target; defaults to the pack.
+        #[arg(long)]
+        name: Option<String>,
+        /// Output directory, relative to the project; defaults to apps/<name>.
+        #[arg(long, value_name = "DIR")]
+        output: Option<String>,
+        /// Port of the development server; defaults to the pack's, or the next free one.
+        #[arg(long)]
+        port: Option<u16>,
+        /// Adds the target without generating it.
+        #[arg(long)]
+        no_generate: bool,
+    },
+    /// Generates a target, installs its dependencies when they changed, and starts it.
+    Dev {
+        /// The target to start; required when the project has several.
+        #[arg(long, value_name = "NAME")]
+        target: Option<String>,
+        /// Installs the dependencies even when they did not change.
+        #[arg(long)]
+        install: bool,
+    },
+    /// Generates a target and builds its Docker image.
+    Build {
+        /// The target to build; required when the project has several.
+        #[arg(long, value_name = "NAME")]
+        target: Option<String>,
+        /// Image tag; defaults to <app>-<target>:latest.
+        #[arg(long)]
+        tag: Option<String>,
+    },
+    /// Installs the latest Codabra, or VERSION, then regenerates the project.
+    Upgrade {
+        /// The version to install, such as 0.3.1; defaults to the latest.
+        #[arg(value_name = "VERSION")]
+        release: Option<String>,
     },
     /// Lists the target packs: the built-in ones and the project's own.
     Targets {
@@ -102,7 +158,85 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             }
             Ok(exit(&compilation))
         }
-        Command::Generate { targets, force, dry_run } => generate(cli.dir.as_deref(), &targets, force, dry_run),
+        Command::Generate { targets, force, dry_run } => {
+            Ok(generate(cli.dir.as_deref(), &targets, force, dry_run)?.err().unwrap_or(ExitCode::SUCCESS))
+        }
+        Command::Create { path, targets, no_generate } => {
+            let base = start_dir(cli.dir.as_deref())?;
+            let dir = base.join(&path);
+            let targets = scaffold::create(&dir, &targets)?;
+            report::info(format!(
+                "created {} with the target{} {}",
+                path.display(),
+                if targets.len() > 1 { "s" } else { "" },
+                targets.join(", ")
+            ));
+            if no_generate {
+                return Ok(ExitCode::SUCCESS);
+            }
+            if let Err(code) = generate(Some(&dir), &[], false, false)? {
+                return Ok(code);
+            }
+            report::info(format!(
+                "next: cd {} && codabra dev{}",
+                path.display(),
+                if targets.len() > 1 { format!(" --target {}", targets[0]) } else { String::new() }
+            ));
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::AddTarget { pack, name, output, port, no_generate } => {
+            let start = start_dir(cli.dir.as_deref())?;
+            let root = codabra_config::find_root(&start)
+                .with_context(|| format!("no codabra.yml in {} or its parent directories", start.display()))?;
+            let new = scaffold::NewTarget { pack: &pack, name: name.as_deref(), output: output.as_deref(), port };
+            let name = scaffold::add_target(&root, &new)?;
+            report::info(format!("added the target {name} ({pack})"));
+            if no_generate {
+                return Ok(ExitCode::SUCCESS);
+            }
+            Ok(generate(Some(&root), &[name], false, false)?.err().unwrap_or(ExitCode::SUCCESS))
+        }
+        Command::Dev { target, install } => {
+            let start = start_dir(cli.dir.as_deref())?;
+            let (root, project) = match project_of(&start)? {
+                Some(found) => found,
+                None => bail!("no codabra.yml in {} or its parent directories", start.display()),
+            };
+            let target = run::pick_target(&root, &project, target.as_deref())?;
+            if let Err(code) = generate(Some(&root), std::slice::from_ref(&target.name), false, false)? {
+                return Ok(code);
+            }
+            run::dev(&root, &target, install)
+        }
+        Command::Build { target, tag } => {
+            let start = start_dir(cli.dir.as_deref())?;
+            let (root, project) = match project_of(&start)? {
+                Some(found) => found,
+                None => bail!("no codabra.yml in {} or its parent directories", start.display()),
+            };
+            let target = run::pick_target(&root, &project, target.as_deref())?;
+            if let Err(code) = generate(Some(&root), std::slice::from_ref(&target.name), false, false)? {
+                return Ok(code);
+            }
+            run::build(&root, &project, &target, tag.as_deref())
+        }
+        Command::Upgrade { release } => {
+            let start = start_dir(cli.dir.as_deref())?;
+            let root = codabra_config::find_root(&start);
+            let installation = run::Installation::detect(root.as_deref())?;
+            if !run::upgrade(&installation, release.as_deref())? {
+                return Ok(ExitCode::SUCCESS);
+            }
+            let Some(root) = root else {
+                return Ok(ExitCode::SUCCESS);
+            };
+            // The new binary carries the new packs: it regenerates the project.
+            report::info(format!("regenerating {}", root.display()));
+            let exe = std::env::current_exe().context("cannot find the codabra binary")?;
+            let status =
+                std::process::Command::new(exe).arg("--dir").arg(&root).arg("generate").status().context("cannot run the new codabra")?;
+            Ok(if status.success() { ExitCode::SUCCESS } else { ExitCode::from(FAILURE) })
+        }
         Command::Targets { format } => {
             let start = start_dir(cli.dir.as_deref())?;
             let root = codabra_config::find_root(&start).unwrap_or(start);
@@ -191,12 +325,22 @@ fn compile(dir: Option<&Path>) -> anyhow::Result<(PathBuf, Compilation)> {
     Ok((root, compilation))
 }
 
-fn generate(dir: Option<&Path>, only: &[String], force: bool, dry_run: bool) -> anyhow::Result<ExitCode> {
+/// The project around `start`, if there is one.
+fn project_of(start: &Path) -> anyhow::Result<Option<(PathBuf, codabra_config::Project)>> {
+    let Some(root) = codabra_config::find_root(start) else {
+        return Ok(None);
+    };
+    let project = codabra_config::load(&root)?;
+    Ok(Some((root, project)))
+}
+
+/// Generates the project; `Err` carries the exit code when it could not.
+fn generate(dir: Option<&Path>, only: &[String], force: bool, dry_run: bool) -> anyhow::Result<Result<(), ExitCode>> {
     let (root, compilation) = compile(dir)?;
     report::diagnostics(&compilation.diagnostics);
     let Some(application) = &compilation.application else {
         report::failure(&compilation.diagnostics);
-        return Ok(ExitCode::from(INVALID));
+        return Ok(Err(ExitCode::from(INVALID)));
     };
     let project = codabra_config::load(&root)?;
     let targets = &project.settings.targets;
@@ -212,7 +356,7 @@ fn generate(dir: Option<&Path>, only: &[String], force: bool, dry_run: bool) -> 
     let plan = codabra_engine::generate(codabra_engine::Request { root: &root, application, targets, only, force })?;
     if !plan.conflicts.is_empty() {
         report::conflicts(&plan.conflicts);
-        return Ok(ExitCode::from(FAILURE));
+        return Ok(Err(ExitCode::from(FAILURE)));
     }
     report::plan(&plan, dry_run);
     if dry_run {
@@ -220,7 +364,7 @@ fn generate(dir: Option<&Path>, only: &[String], force: bool, dry_run: bool) -> 
     } else {
         plan.apply(&root)?;
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(Ok(()))
 }
 
 fn migrate(root: &Path, dry_run: bool) -> anyhow::Result<ExitCode> {
@@ -259,4 +403,12 @@ fn migrate_all(dir: &Path, dry_run: bool) -> anyhow::Result<ExitCode> {
         println!();
     }
     Ok(worst)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_command_line_is_well_formed() {
+        <super::Cli as clap::CommandFactory>::command().debug_assert();
+    }
 }

@@ -20,7 +20,7 @@ composer = "packagist:composer/composer"
 
 [commands]
 install = "composer install"
-dev = "php bin/console app:migrate && php -S localhost:8080 -t public"
+dev = "php bin/console app:migrate && php -S localhost:{{ target.port }} -t public"
 test = "composer check"
 
 [check]

@@ -88,7 +88,7 @@ events = true
 views = false
 
 [commands]
-dev = "php bin/migrate.php && php -S localhost:8080 public/index.php"
+dev = "php bin/migrate.php && php -S localhost:{{ target.port }} public/index.php"
 test = "find bin public src -name '*.php' -exec php -l {} ;"
 
 # How the conformance suite checks the generated code with the language's own tools.

@@ -64,6 +64,7 @@ export default defineConfig({
         items: [
           { text: 'Overview', link: '/format/overview' },
           { text: 'Reference', link: '/format/reference' },
+          { text: 'Commands', link: '/format/commands' },
           { text: 'Generating', link: '/format/generate' },
           { text: 'Target packs', link: '/format/packs' },
           { text: 'Capabilities', link: '/format/capabilities' },
