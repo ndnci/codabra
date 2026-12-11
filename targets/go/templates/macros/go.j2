@@ -1,0 +1,268 @@
+{# Helpers shared by the Go templates. Callers trim the results. #}
+{% import "macros/expr.j2" as x %}
+
+{# The module path: the option `module`, or the application name. #}
+{% macro module(app, target) %}
+{{ target.options.module or (app.name | kebab) }}
+{% endmacro %}
+
+{# The Scan destination of a column. #}
+{% macro scan_target(field) %}
+{% set name = "&record." ~ (field.name | pascal) %}
+{% if field.type.name == "datetime" %}
+rt.{{ "OptTimeColumn" if field.type.optional else "TimeColumn" }}({{ name }})
+{% elif field.type.optional %}
+rt.OptColumn({{ name }})
+{% else %}
+{{ name }}
+{% endif %}
+{% endmacro %}
+
+{# The value of a field as it is stored. #}
+{% macro stored_field(field) %}
+{% set name = "record." ~ (field.name | pascal) %}
+{% if field.type.name == "datetime" %}
+rt.{{ "OptTimeValue" if field.type.optional else "TimeValue" }}({{ name }})
+{% else %}
+{{ name }}
+{% endif %}
+{% endmacro %}
+
+{# The default value of a field. #}
+{% macro default(field) %}
+{% set d = field.default %}
+{% set inner = field.type | nonnull %}
+{% if d.kind == "now" %}
+{% set value = "rt.Now()" if inner.name == "datetime" else "rt.Today()" %}
+{% elif d.kind == "string" %}
+{% set value = d.value | quote %}
+{% elif d.kind == "bool" %}
+{% set value = "true" if d.value else "false" %}
+{% else %}
+{% set value = d.value %}
+{% endif %}
+{% if field.type.optional %}rt.Ptr[{{ inner | type("go") }}]({{ value }}){% else %}{{ value }}{% endif %}
+{% endmacro %}
+
+{# A validation rule on a value of type t. #}
+{% macro rule(rule, t) %}
+{% set message = rule.message | quote %}
+{% if rule.rule == "not_blank" %}rt.NotBlank({{ message }})
+{% elif rule.rule == "email" %}rt.Email({{ message }})
+{% elif rule.rule == "url" %}rt.URL({{ message }})
+{% elif rule.rule == "min_length" %}rt.MinLength({{ rule.value }}, {{ message }})
+{% elif rule.rule == "max_length" %}rt.MaxLength({{ rule.value }}, {{ message }})
+{% elif rule.rule == "pattern" %}rt.Pattern({{ rule.value | quote }}, {{ message }})
+{% elif rule.rule in ["min", "max"] %}rt.{{ rule.rule | pascal }}[{{ t | nonnull | type("go") }}]({{ rule.value }}, {{ message }})
+{% endif %}
+{% endmacro %}
+
+{# Replaces a password with its hash. #}
+{% macro hash(field) %}
+{% set name = "record." ~ (field.name | pascal) %}
+{% if field.type.optional %}
+if {{ name }} != nil {
+	{{ name }} = rt.Ptr(rt.HashPassword(*{{ name }}))
+}
+{% else %}
+{{ name }} = rt.HashPassword({{ name }})
+{% endif %}
+{% endmacro %}
+
+{# Runs an event handler on record; on failure, runs `failure`. #}
+{% macro event(app, function, failure) %}
+{% set handler = app.functions | selectattr("name", "eq", function) | first %}
+{% if handler.returns %}
+if err := c.emit(func() error {
+	_, err := c.{{ function }}(record)
+	return err
+}); err != nil {
+	{{ failure }}
+}
+{% else %}
+if err := c.emit(func() error { return c.{{ function }}(record) }); err != nil {
+	{{ failure }}
+}
+{% endif %}
+{% endmacro %}
+
+{# Reads a body field into an rt.Value. #}
+{% macro read(p) %}
+{% set t = p.type.name %}
+{% if t in ["string", "text", "password"] %}req.Body.String(f, {{ p.name | quote }})
+{% elif t == "uuid" %}req.Body.UUID(f, {{ p.name | quote }})
+{% elif t == "enum" %}req.Body.Enum(f, {{ p.name | quote }}, {{ p.type.enum | camel }}Values)
+{% else %}req.Body.{{ {"int": "Int", "float": "Float", "bool": "Bool", "date": "Date", "datetime": "DateTime"}[t] }}(f, {{ p.name | quote }})
+{% endif %}
+{% endmacro %}
+
+{# The parser of a query or path parameter. #}
+{% macro parse(t) %}
+{% if t.name in ["string", "text"] %}rt.ParseText
+{% elif t.name == "enum" %}rt.ParseEnum({{ t.enum | camel }}Values)
+{% else %}rt.Parse{{ {"int": "Int", "float": "Float", "bool": "Bool", "uuid": "UUID", "date": "Date", "datetime": "DateTime"}[t.name] }}
+{% endif %}
+{% endmacro %}
+
+{# The message of an invalid query parameter, then its parser. #}
+{% macro parser(t) %}
+{% set kinds = {"string": "String", "text": "String", "enum": "Enum", "int": "Int", "float": "Float", "bool": "Bool", "uuid": "UUID", "date": "Date", "datetime": "DateTime"} %}
+rt.Message{{ kinds[t.name] }}, {{ parse(t) | trim }}
+{% endmacro %}
+
+{# Reads the path parameters; an invalid one answers 404. #}
+{% macro path_params(e) %}
+{% for p in e.params %}
+{{ p.local }}, err := rt.Path(req, {{ p.name | quote }}, {{ parse(p.type) | trim }})
+if err != nil {
+	return 0, nil, err
+}
+{% endfor %}
+{% endmacro %}
+
+{# Reads the body fields of a create or update into record. #}
+{% macro body_fields(e, model, update) %}
+{% for p in e.body %}
+{% set field = model.fields | selectattr("name", "eq", p.name) | first %}
+{% if p.references %}
+{{ p.local }}, err := req.Body.Reference(f, {{ p.name | quote }}, c.exists{{ p.references }})
+if err != nil {
+	return 0, nil, err
+}
+{% else %}
+{{ p.local }} := {{ read(p) | trim }}
+{% endif %}
+{% if p.required %}
+rt.Require(f, {{ p.name | quote }}, {{ p.local }})
+{% elif not p.nullable %}
+rt.NotNull(f, {{ p.name | quote }}, {{ p.local }})
+{% endif %}
+{% if p.nullable %}
+if {{ p.local }}.Set && !f.Has({{ p.name | quote }}) {
+	record.{{ p.name | pascal }} = {{ p.local }}.Ptr()
+{% else %}
+if {{ p.local }}.Valid {
+	record.{{ p.name | pascal }} = {{ p.local }}.V
+{% endif %}
+{% if update %}
+	names = append(names, {{ p.name | quote }})
+{% endif %}
+}
+{% endfor %}
+{% endmacro %}
+
+{# Denies the request unless the endpoint's policy allows the action. #}
+{% macro allow(e, action, resource) %}
+{% if e.policy %}
+if !c.allow{{ e.policy }}({{ action | quote }}, {{ resource }}) {
+	return 0, nil, rt.Forbidden()
+}
+{% endif %}
+{% endmacro %}
+
+{# Loads the record of the id path parameter; a missing one answers 404. #}
+{% macro load(e, M) %}
+record, err := c.get{{ M }}({{ (e.params | selectattr("name", "eq", e.action.id_param) | first).local }})
+if err != nil {
+	return 0, nil, err
+}
+if record == nil {
+	return 0, nil, rt.NotFound()
+}
+{% endmacro %}
+
+{# The handler of a list, get, create, update or delete endpoint. #}
+{% macro handler(e, model, app) %}
+{% set M = model.name %}
+// handle{{ e.name | pascal }} serves {{ e.key }}.
+func (c *Ctx) handle{{ e.name | pascal }}(req *rt.Request) (int, any, error) {
+{{ path_params(e) | trim("\n") | prefix_lines("\t") }}
+{% if e.action.kind == "list" %}
+	f := &rt.Fields{}
+{% for p in e.query %}
+	{{ p.local }} := rt.Query(req, f, {{ p.name | quote }}, {{ parser(p.type) | trim }})
+{% endfor %}
+	if err := f.Err(); err != nil {
+		return 0, nil, err
+	}
+	var where rt.Where
+{% for name in e.action.filters %}
+{% set field = model.fields | selectattr("name", "eq", name) | first %}
+{% set param = e.params | selectattr("name", "eq", name) | first %}
+{% if param %}
+	where.Add("{{ field.column }} = ?", {{ param.local }})
+{% else %}
+{% set q = e.query | selectattr("name", "eq", name) | first %}
+	if {{ q.local }}.Valid {
+		where.Add("{{ field.column }} = ?", {% if q.type.name == "datetime" %}rt.TimeValue({{ q.local }}.V){% else %}{{ q.local }}.V{% endif %})
+	}
+{% endif %}
+{% endfor %}
+	records, err := c.select{{ model.plural }}(where.SQL()+" ORDER BY rowid", where.Args...)
+	if err != nil {
+		return 0, nil, err
+	}
+{% if e.policy %}
+	visible := records[:0]
+	for _, record := range records {
+		if c.allow{{ e.policy }}("read", record) {
+			visible = append(visible, record)
+		}
+	}
+	return {{ e.status }}, visible, nil
+{% else %}
+	return {{ e.status }}, records, nil
+{% endif %}
+{% elif e.action.kind == "get" %}
+{{ load(e, M) | trim("\n") | prefix_lines("\t") }}
+{{ allow(e, "read", "record") | trim("\n") | prefix_lines("\t") }}
+	return {{ e.status }}, record, nil
+{% elif e.action.kind == "create" %}
+{{ allow(e, "create", "nil") | trim("\n") | prefix_lines("\t") }}
+{% if model.owner %}
+	if c.user == nil {
+		return 0, nil, rt.Unauthorized()
+	}
+{% endif %}
+	f := &rt.Fields{}
+	req.Body.Unknown(f{% for p in e.body %}, {{ p.name | quote }}{% endfor %})
+	record := new{{ M }}()
+{{ body_fields(e, model, false) | trim("\n") | prefix_lines("\t") }}
+{% if model.owner %}
+	record.{{ model.owner | pascal }} = c.user.ID
+{% endif %}
+	check{{ M }}(f, record{% for p in e.body %}, {{ p.name | quote }}{% endfor %})
+	if err := f.Err(); err != nil {
+		return 0, nil, err
+	}
+	created, err := c.insert{{ M }}(record)
+	if err != nil {
+		return 0, nil, err
+	}
+	return {{ e.status }}, created, nil
+{% elif e.action.kind == "update" %}
+{{ load(e, M) | trim("\n") | prefix_lines("\t") }}
+{{ allow(e, "update", "record") | trim("\n") | prefix_lines("\t") }}
+	f := &rt.Fields{}
+	req.Body.Unknown(f{% for p in e.body %}, {{ p.name | quote }}{% endfor %})
+	names := []string{}
+{{ body_fields(e, model, true) | trim("\n") | prefix_lines("\t") }}
+	check{{ M }}(f, record, names...)
+	if err := f.Err(); err != nil {
+		return 0, nil, err
+	}
+	updated, err := c.save{{ M }}(record, names)
+	if err != nil {
+		return 0, nil, err
+	}
+	return {{ e.status }}, updated, nil
+{% elif e.action.kind == "delete" %}
+{{ load(e, M) | trim("\n") | prefix_lines("\t") }}
+{{ allow(e, "delete", "record") | trim("\n") | prefix_lines("\t") }}
+	if err := c.remove{{ M }}(record); err != nil {
+		return 0, nil, err
+	}
+	return {{ e.status }}, nil, nil
+{% endif %}
+}
+{% endmacro %}

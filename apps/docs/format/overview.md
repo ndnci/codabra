@@ -6,9 +6,8 @@ Codabra 0.3 replaces the JSON files of `config/` with a typed specification
 written in YAML (JSON works too), and its core with a native Rust compiler that
 needs no Node.js. This section describes the new format.
 
-::: warning Preview The compiler and the `validate`, `inspect` and `migrate`
-commands are ready; the targets that generate code from this format arrive in
-the next releases, one language at a time. Until then, the published
+::: warning Preview The compiler and the Go target are ready; the other targets
+arrive in the next releases, one language at a time. Until then, the published
 `@ndnci/codabra` package keeps the format described in
 [Config System](/config/overview). Build the new CLI from the repository with
 `cargo build --release -p codabra-cli`. :::
@@ -71,6 +70,8 @@ codes, error responses) is spelled out in the model that targets render.
 | ---------------------------- | --------------------------------------------------------------- |
 | `codabra validate`           | Checks the project; `--format json` for tools. Exits 1 on error |
 | `codabra inspect`            | Prints the compiled application model                           |
+| `codabra generate`           | Writes the targets' code, see [Generating](./generate)          |
+| `codabra targets`            | Lists the target packs, see [Target packs](./packs)             |
 | `codabra migrate`            | Converts a Codabra 0.2 project, see [Migration](./migrate)      |
 | `codabra schema --out <DIR>` | Writes the JSON Schemas of the files                            |
 

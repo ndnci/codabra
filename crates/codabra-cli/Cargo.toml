@@ -1,6 +1,6 @@
 [package]
 name = "codabra-cli"
-description = "The codabra command: validate, inspect and migrate Codabra projects"
+description = "The codabra command: validate, generate, inspect and migrate Codabra projects"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,6 +20,7 @@ anyhow.workspace = true
 clap.workspace = true
 codabra-compiler.workspace = true
 codabra-config.workspace = true
+codabra-engine.workspace = true
 codabra-ir.workspace = true
 codabra-migrate.workspace = true
 serde_json.workspace = true

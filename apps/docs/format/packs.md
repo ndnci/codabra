@@ -1,0 +1,114 @@
+# Target packs
+
+What Codabra writes for a language is data, not code: a **target pack** is a
+directory with a manifest, `target.toml`, and the
+[MiniJinja](https://docs.rs/minijinja) templates of the files to write. The
+built-in packs live in
+[`targets/`](https://github.com/ndnci/codabra/tree/main/targets) and ship inside
+the `codabra` binary.
+
+A project can add its own packs, or replace a built-in one, in
+`.codabra/targets/<name>/`. A target then names it like any other pack:
+
+```text
+my-app/
+├── codabra.yml
+├── codabra/
+└── .codabra/targets/
+    └── docs/
+        ├── target.toml
+        └── templates/
+            └── model.md.j2
+```
+
+## The manifest
+
+```toml
+[pack]
+name = "docs"
+title = "Docs"
+description = "One Markdown page per model"
+revision = 1          # bump when the output changes
+ir_version = 1        # the version of the application model the templates read
+default_port = 8080
+databases = ["sqlite"]
+
+[versions]            # pinned versions, available to templates as `versions`
+go = "1.27"
+
+[naming]
+initialisms = ["id", "url"]   # userId → UserID
+reserved = ["type", "func"]   # a local named `type` becomes `type_`
+
+[types.go]            # type tables, used by the `type` filter
+string = "string"
+"?" = "*{inner}"      # optional values; {name}, {item} and {inner} are replaced
+
+[capabilities]        # what the templates can render
+types = ["string", "int"]
+relations = ["belongs_to"]
+actions = ["list", "get", "create", "update", "delete"]
+auth = false
+
+[check]               # how the conformance suite checks the code (optional)
+image = "golang:1.27-alpine"
+command = 'test -z "$(gofmt -l .)" && go vet ./...'
+
+[[files]]
+source = "model.md.j2"                 # in templates/
+path = "{{ model.name | kebab }}.md"   # in the output directory
+each = "models"                        # once per model; also enums, functions, policies
+when = "app.models"                    # an expression; the file is skipped when false
+owner = "codabra"                      # or "user": written once, then never touched
+```
+
+Capabilities list types, relations (`belongs_to`, `has_many`, `many_to_many`),
+actions, account operations, function steps, operators, built-in functions and
+validation rules, and switch auth, policies, events and views on or off. The
+generation stops when the specification uses something the pack does not list.
+
+A file whose `owner` is `user` is a place for code of your own: Codabra writes
+it when it is missing and never overwrites or deletes it.
+
+## Templates
+
+Templates receive one context:
+
+| Key        | Content                                                                                                                 |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `app`      | The application: `name`, `features`, `enums`, `models`, `auth`, `functions`, `endpoints`, `policies`, `events`, `views` |
+| `target`   | `name`, `pack`, `output`, `database`, `port` and the target's `options`                                                 |
+| `versions` | The pack's `[versions]`                                                                                                 |
+| `http`     | Error codes and messages, validation patterns, the `datetime` format, Argon2id parameters, the sessions table           |
+| `codabra`  | `version` of the generator                                                                                              |
+
+With `each`, the current item is also available under its own name (`model`,
+`enum`, `function`, `policy`) and as `item`. `codabra inspect` prints the
+compiled application; the context adds what templates need on top of it, such as
+column names, the endpoints' parameters in order and the type of every
+expression.
+
+Filters: `pascal`, `camel`, `snake`, `kebab`, `plural`, `local` (a variable name
+that avoids reserved words), `quote` (a string literal), `pad(width)`,
+`prefix_lines(prefix)`, `type(table)` (spells a type with a type table) and
+`nonnull` (the type without its `?`). Functions: `type_message(type)` and
+`code_for_status(status)`.
+
+Output is tidied: trailing spaces and leading blank lines are removed, runs of
+blank lines collapse into one (`[output] collapse_blank_lines = false` keeps
+them), and every file ends with one newline.
+
+## Conformance
+
+A pack is finished when the generated application passes the conformance suite:
+one application
+([`conformance/app`](https://github.com/ndnci/codabra/tree/main/conformance/app))
+and HTTP tests written with [Hurl](https://hurl.dev) that run against every
+target in Docker.
+
+```sh
+conformance/run.sh go
+```
+
+The script generates the application, runs the pack's `[check]` command, builds
+and starts the image, then runs the tests. CI runs it for every built-in pack.

@@ -174,8 +174,9 @@ impl Rule {
 pub enum RuleKind {
     /// At least one character that is not white space.
     NotBlank,
+    /// Matches [`EMAIL_PATTERN`].
     Email,
-    /// An absolute `http` or `https` URL.
+    /// An absolute `http` or `https` URL: matches [`URL_PATTERN`].
     Url,
     /// Length in Unicode scalar values.
     MinLength(u64),
@@ -215,6 +216,12 @@ impl RuleKind {
         }
     }
 }
+
+/// The `email` rule, in the syntax every target's regular expressions accept.
+pub const EMAIL_PATTERN: &str = r"^[^\s@]+@[^\s@]+\.[^\s@]+$";
+
+/// The `url` rule.
+pub const URL_PATTERN: &str = r"^https?://[^\s/?#]+([/?#]\S*)?$";
 
 fn trim_float(value: f64) -> String {
     if value.fract() == 0.0 && value.abs() < 1e15 { format!("{}", value as i64) } else { value.to_string() }

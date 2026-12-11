@@ -2,12 +2,12 @@
 
 use codabra_config::{FailSpec, ParamSpec, Scalar, StepSpec};
 use codabra_ir::api::Param;
-use codabra_ir::{Assignment, BinaryOp, Expr, ExprKind, Function, Literal, Model, Order, Step, Type, http};
+use codabra_ir::{Assignment, Expr, ExprKind, Function, Literal, Model, Order, Step, Type, http};
 use indexmap::IndexMap;
 
 use super::Compiler;
 use crate::diagnostic::At;
-use crate::expr::Scope;
+use crate::expr::{Scope, non_null_when};
 use crate::suggest::did_you_mean;
 
 /// What the steps of one function may do.
@@ -119,9 +119,10 @@ impl Compiler<'_> {
                 if let Step::If { condition, then, otherwise } = &step
                     && otherwise.is_empty()
                     && terminates(then)
-                    && let Some(name) = null_check(condition, BinaryOp::Eq)
                 {
-                    narrow(scope, name);
+                    for name in non_null_when(condition, false) {
+                        narrow(scope, name);
+                    }
                 }
                 steps.push(step);
             }
@@ -291,13 +292,16 @@ impl Compiler<'_> {
                     return None;
                 };
                 scope.push();
-                // Inside `if: x != null`, `x` is not null.
-                if let Some(name) = condition.as_ref().and_then(|condition| null_check(condition, BinaryOp::Ne)) {
+                // Inside `if: x != null`, `x` is not null; in `else`, the names `x == null` rules out.
+                for name in condition.as_ref().map(|condition| non_null_when(condition, true)).unwrap_or_default() {
                     narrow(scope, name);
                 }
                 let then = self.compile_steps(then_specs, scope, context, &at.key("then"));
                 scope.pop();
                 scope.push();
+                for name in condition.as_ref().map(|condition| non_null_when(condition, false)).unwrap_or_default() {
+                    narrow(scope, name);
+                }
                 let otherwise = self.compile_steps(spec.else_.as_deref().unwrap_or_default(), scope, context, &at.key("else"));
                 scope.pop();
                 Some(Step::If { condition: condition?, then, otherwise })
@@ -469,18 +473,6 @@ fn terminates(steps: &[Step]) -> bool {
         Some(Step::Return { .. } | Step::Fail { .. }) => true,
         Some(Step::If { then, otherwise, .. }) => terminates(then) && terminates(otherwise),
         _ => steps.iter().any(|step| matches!(step, Step::Return { .. } | Step::Fail { .. })),
-    }
-}
-
-/// The variable compared with `null` by `op` in `x == null` or `null != x`.
-fn null_check(condition: &Expr, op: BinaryOp) -> Option<&str> {
-    let ExprKind::Binary { op: found, left, right } = &condition.kind else { return None };
-    if *found != op {
-        return None;
-    }
-    match (&left.kind, &right.kind) {
-        (ExprKind::Var(name), ExprKind::Literal(Literal::Null)) | (ExprKind::Literal(Literal::Null), ExprKind::Var(name)) => Some(name),
-        _ => None,
     }
 }
 

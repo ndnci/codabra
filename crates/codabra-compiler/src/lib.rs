@@ -13,7 +13,7 @@ mod suggest;
 
 use std::path::{Path, PathBuf};
 
-use codabra_config::{Document, KNOWN_TARGETS, LoadError, Project};
+use codabra_config::{Document, LoadError, Project};
 use codabra_ir::{Application, IR_VERSION};
 
 pub use diagnostic::{Diagnostic, Severity};
@@ -39,9 +39,10 @@ impl Compilation {
 
 /// Loads and compiles the project at `root`. Problems in the files (syntax, unknown keys, wrong
 /// value types) are reported as diagnostics; only a missing or unreadable project is an error.
-pub fn compile_dir(root: &Path) -> Result<Compilation, LoadError> {
+/// `packs` names the target packs a target may use.
+pub fn compile_dir(root: &Path, packs: &[String]) -> Result<Compilation, LoadError> {
     match codabra_config::load(root) {
-        Ok(project) => Ok(compile(&project)),
+        Ok(project) => Ok(compile(&project, packs)),
         Err(LoadError::Invalid(errors)) => {
             Ok(Compilation { application: None, diagnostics: errors.into_iter().map(Diagnostic::from).collect() })
         }
@@ -49,16 +50,17 @@ pub fn compile_dir(root: &Path) -> Result<Compilation, LoadError> {
     }
 }
 
-/// Compiles a loaded project.
-pub fn compile(project: &Project) -> Compilation {
+/// Compiles a loaded project. `packs` names the target packs a target may use.
+pub fn compile(project: &Project, packs: &[String]) -> Compilation {
     let mut sink = Sink::default();
     for (name, spec) in &project.settings.targets {
         let target = spec.target.as_deref().unwrap_or(name);
-        if !KNOWN_TARGETS.contains(&target) {
+        if !packs.iter().any(|pack| pack == target) {
             let at = At::new(&project.file, "targets").key(name);
             let at = if spec.target.is_some() { at.key("target") } else { at };
-            let help = did_you_mean(target, KNOWN_TARGETS).or_else(|| Some(format!("targets: {}", KNOWN_TARGETS.join(", "))));
-            sink.error_help(&at, format!("unknown target `{target}`"), help);
+            let help =
+                did_you_mean(target, packs.iter().map(String::as_str)).or_else(|| Some(format!("target packs: {}", packs.join(", "))));
+            sink.error_help(&at, format!("unknown target pack `{target}`"), help);
         }
     }
 

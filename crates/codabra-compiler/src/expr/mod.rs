@@ -3,7 +3,7 @@
 pub mod check;
 pub mod syntax;
 
-pub use check::{Env, Scope, TypeError, assignable, check};
+pub use check::{Env, Scope, TypeError, assignable, check, non_null_when};
 pub use syntax::{SyntaxError, parse};
 
 /// An expression error, located by column in its source.

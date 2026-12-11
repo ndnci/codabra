@@ -144,7 +144,7 @@
       "type": "object",
       "properties": {
         "target": {
-          "description": "The target pack: `nextjs`, `node`, `php`, `go` or `symfony`. Defaults to the name.",
+          "description": "The target pack: a built-in one (`codabra targets` lists them) or one of the project's\nown, in `.codabra/targets/<name>/`. Defaults to the name.",
           "type": [
             "string",
             "null"

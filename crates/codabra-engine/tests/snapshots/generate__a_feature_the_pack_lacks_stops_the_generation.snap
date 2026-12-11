@@ -1,0 +1,6 @@
+---
+source: crates/codabra-engine/tests/generate.rs
+expression: error.to_string()
+---
+target api: the go pack cannot generate:
+  - type json (in model Article)

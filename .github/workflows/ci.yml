@@ -93,6 +93,24 @@ jobs:
         with:
           command: check
 
+  # Generates the conformance application with each target pack, checks the code with the
+  # language's tools, runs it in Docker and passes the HTTP suite (conformance/).
+  conformance:
+    name: Conformance (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [go]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --package codabra-cli --locked
+      - run: conformance/run.sh ${{ matrix.target }}
+
   # Code, comments and documentation are written in English (cspell.json).
   spelling:
     name: Spelling
@@ -109,7 +127,7 @@ jobs:
   # The required check of the main ruleset: one stable name, whatever jobs run above.
   ok:
     name: CI ok
-    needs: [quality, rust-checks, rust-tests, rust-msrv, rust-deny, spelling]
+    needs: [quality, rust-checks, rust-tests, rust-msrv, rust-deny, conformance, spelling]
     if: always()
     runs-on: ubuntu-latest
     steps:

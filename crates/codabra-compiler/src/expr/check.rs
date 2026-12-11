@@ -230,9 +230,59 @@ fn comparable(left: &Expr, right: &Expr, env: &Env<'_>) -> Result<bool, String> 
     Ok(unify(&left.ty, &right.ty).is_some())
 }
 
+/// Variables that are not null when `condition` evaluates to `outcome`: `x != null` is true,
+/// `x == null` is false, and the same through `and`, `or` and `not`.
+pub fn non_null_when(condition: &Expr, outcome: bool) -> Vec<&str> {
+    match &condition.kind {
+        ExprKind::Binary { op: op @ (BinaryOp::Eq | BinaryOp::Ne), left, right } if (*op == BinaryOp::Ne) == outcome => {
+            match (&left.kind, &right.kind) {
+                (ExprKind::Var(name), ExprKind::Literal(Literal::Null)) | (ExprKind::Literal(Literal::Null), ExprKind::Var(name)) => {
+                    vec![name.as_str()]
+                }
+                _ => Vec::new(),
+            }
+        }
+        ExprKind::Binary { op: BinaryOp::And, left, right } if outcome => {
+            let mut names = non_null_when(left, true);
+            names.extend(non_null_when(right, true));
+            names
+        }
+        ExprKind::Binary { op: BinaryOp::Or, left, right } if !outcome => {
+            let mut names = non_null_when(left, false);
+            names.extend(non_null_when(right, false));
+            names
+        }
+        ExprKind::Unary { op: UnaryOp::Not, operand } => non_null_when(operand, !outcome),
+        _ => Vec::new(),
+    }
+}
+
+/// A copy of `scope` where `names` are not null.
+pub fn narrowed(scope: &Scope, names: &[&str]) -> Scope {
+    let mut scope = scope.clone();
+    scope.push();
+    for name in names {
+        if let Some(ty) = scope.get(name).filter(|ty| ty.is_optional()).map(|ty| ty.non_null().clone()) {
+            scope.define(*name, ty);
+        }
+    }
+    scope
+}
+
 fn binary(node: &Node, op: BinaryOp, left: &Node, right: &Node, env: &Env<'_>) -> Result<Expr, TypeError> {
     let left = check(left, env)?;
-    let right = check(right, env)?;
+    // `x != null and f(x)`: the right operand runs only when the left one lets it.
+    let names = match op {
+        BinaryOp::And => non_null_when(&left, true),
+        BinaryOp::Or => non_null_when(&left, false),
+        _ => Vec::new(),
+    };
+    let right = if names.is_empty() {
+        check(right, env)?
+    } else {
+        let scope = narrowed(env.scope, &names);
+        check(right, &Env { scope: &scope, ..*env })?
+    };
     let mismatch = |what: &str| error(node, format!("`{}` {what}: found {} and {}", op.symbol(), left.ty, right.ty));
     let nullable = |side: &Expr| TypeError {
         message: format!("`{side}` may be null, and `{}` needs a value", op.symbol()),

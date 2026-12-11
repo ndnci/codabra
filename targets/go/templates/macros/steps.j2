@@ -1,0 +1,105 @@
+{#
+  Go statements of function bodies. Each macro renders at column 0; `steps` indents nested
+  blocks with prefix_lines. Names the generated code uses itself (c, err, record, ...) are
+  reserved words of the pack, so a binding never hides them.
+#}
+{% import "macros/expr.j2" as x %}
+
+{# return with an error, from a function returning fn.returns (or only an error). #}
+{% macro fail_with(fn, error) %}
+{% if fn.returns %}return {{ fn.returns | type("go_zero") }}, {{ error }}{% else %}return {{ error }}{% endif %}
+{% endmacro %}
+
+{# Calls something that returns (value, error); binds the value when it is read. #}
+{% macro bind(fn, local, used, call) %}
+{% if used %}
+{{ local }}, err := {{ call }}
+if err != nil {
+	{{ fail_with(fn, "err") | trim }}
+}
+{% else %}
+if _, err := {{ call }}; err != nil {
+	{{ fail_with(fn, "err") | trim }}
+}
+{% endif %}
+{% endmacro %}
+
+{# " WHERE a IS ? AND b IS ?" and its arguments, for a filter. #}
+{% macro where(filter) %}
+{% if filter %} WHERE {% for a in filter %}{{ a.column }} IS ?{{ " AND " if not loop.last }}{% endfor %}{% endif %}
+{% endmacro %}
+
+{# The filter values: arguments of a call with several arguments (gofmt depth 2). #}
+{% macro args(filter) %}
+{% for a in filter %}, {{ x.stored(a.value, a.type, 2) | trim }}{% endfor %}
+{% endmacro %}
+
+{# The assignments of a create or update, inside its func(record *Model). #}
+{% macro assign(data) %}
+{% for a in data %}
+	record.{{ a.field | pascal }} = {{ x.value(a.value, a.type) | trim }}
+{% endfor %}
+{% endmacro %}
+
+{% macro steps(list, fn) %}
+{% for s in list %}
+{{ step(s, fn) | trim("\n") }}
+{% endfor %}
+{% endmacro %}
+
+{% macro step(s, fn) %}
+{% if s.step == "let" and s.used %}
+{{ s.local }} := {{ x.value(s.value, s.type) | trim }}
+{% elif s.step == "find" %}
+{{ bind(fn, s.local, s.used, "c.find" ~ s.model ~ "(\"" ~ where(s.filter) | trim("\n") ~ " ORDER BY rowid LIMIT 1\"" ~ args(s.filter) | trim("\n") ~ ")") }}
+{% elif s.step == "list" %}
+{% set order %}{% for o in s.order %}{{ o.column }}{{ " DESC" if o.descending }}, {% endfor %}rowid{% endset %}
+{% set call %}c.select{{ s.model | plural }}("{{ where(s.filter) | trim("\n") }} ORDER BY {{ order }}{{ " LIMIT ?" if s.limit }}"{{ args(s.filter) | trim("\n") }}{% if s.limit %}, {{ x.expr(s.limit, 2) | trim }}{% endif %}){% endset %}
+{{ bind(fn, s.local, s.used, call) }}
+{% elif s.step == "create" %}
+{% set call %}
+c.create{{ s.model }}(func(record *{{ s.model }}) {
+{{ assign(s.data) | trim("\n") }}
+})
+{%- endset %}
+{{ bind(fn, s.local, s.used, call | trim) }}
+{% elif s.step == "update" %}
+{% set call %}
+c.update{{ s.model }}({{ x.expr(s.id, 2) | trim }}, []string{{ "{" }}{% for a in s.data %}{{ a.field | quote }}{{ ", " if not loop.last }}{% endfor %}{{ "}" }}, func(record *{{ s.model }}) {
+{{ assign(s.data) | trim("\n") }}
+})
+{%- endset %}
+{{ bind(fn, s.local, s.used, call | trim) }}
+{% elif s.step == "delete" %}
+if err := c.delete{{ s.model }}({{ x.expr(s.id) | trim }}); err != nil {
+	{{ fail_with(fn, "err") | trim }}
+}
+{% elif s.step == "if" %}
+if {{ x.expr(s.condition) | trim }} {
+{{ steps(s.then, fn) | trim("\n") | prefix_lines("\t") }}
+{% if s.else %}
+} else {
+{{ steps(s.else, fn) | trim("\n") | prefix_lines("\t") }}
+{% endif %}
+}
+{% elif s.step == "call" %}
+{% set call %}c.{{ s.function }}({% for a in s.args %}{% if a.value %}{{ x.value(a.value, a.type, 2 if s.args | length > 1 else 1) | trim }}{% else %}{{ a.type | type("go_zero") }}{% endif %}{{ ", " if not loop.last }}{% endfor %}){% endset %}
+{% if s.returns %}
+{{ bind(fn, s.local, s.used, call) }}
+{% else %}
+if err := {{ call }}; err != nil {
+	{{ fail_with(fn, "err") | trim }}
+}
+{% endif %}
+{% elif s.step == "fail" %}
+{{ fail_with(fn, "rt.Fail(" ~ s.status ~ ", " ~ (s.code | quote) ~ ", " ~ (s.message | quote) ~ ")") | trim }}
+{% elif s.step == "return" %}
+{% if s.value and fn.returns %}
+return {{ x.value(s.value, fn.returns) | trim }}, nil
+{% elif fn.returns %}
+return {{ fn.returns | type("go_zero") }}, nil
+{% else %}
+return nil
+{% endif %}
+{% endif %}
+{% endmacro %}
