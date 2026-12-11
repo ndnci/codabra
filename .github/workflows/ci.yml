@@ -40,3 +40,17 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  # The required check of the main ruleset: one stable name, whatever jobs run above.
+  ok:
+    name: CI ok
+    needs: [quality]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every needed job succeeded or was skipped
+        run: |
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = true ]; then
+            echo "A required job failed or was cancelled."
+            exit 1
+          fi
