@@ -86,11 +86,14 @@ pub enum Installation {
 }
 
 impl Installation {
-    pub fn detect(project: Option<&Path>) -> anyhow::Result<Installation> {
+    /// `cwd` tells a project's own npm installation (in `node_modules` of `cwd` or of a
+    /// directory above it) from a global one.
+    pub fn detect(cwd: &Path) -> anyhow::Result<Installation> {
         let exe = std::env::current_exe().context("cannot find the codabra binary")?;
         let exe = fs::canonicalize(&exe).unwrap_or(exe);
-        if exe.components().any(|part| part.as_os_str() == "node_modules") {
-            let global = project.is_none_or(|root| !exe.starts_with(fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf())));
+        if let Some(modules) = exe.ancestors().find(|dir| dir.file_name().is_some_and(|name| name == "node_modules")) {
+            let cwd = fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
+            let global = modules.parent().is_none_or(|owner| !cwd.starts_with(owner));
             return Ok(Installation::Npm { global });
         }
         let prefix = exe.parent().and_then(Path::parent).context("cannot find where codabra is installed")?;

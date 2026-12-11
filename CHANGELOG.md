@@ -2,16 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
-This file is managed with
-[Changesets](https://github.com/changesets/changesets).
+Each release has a section, named after its version, which becomes the notes of
+its GitHub release.
 
 ## Unreleased
 
-### Rust core (preview)
+Codabra is rewritten in Rust: one static binary, no Node.js needed.
 
 - Add a Rust workspace (`crates/`) with the canonical application model, the
-  reader of the new project format, the compiler and the `codabra` command. The
-  published npm package is unchanged until the Rust targets ship.
+  reader of the new project format, the compiler and the `codabra` command.
 - Introduce format 1: `codabra.yml` and YAML or JSON specification files with
   typed fields, validation rules, policies, events, views, `resources` for CRUD
   endpoints, and functions written as typed steps and expressions instead of
@@ -69,6 +68,14 @@ This file is managed with
 - Generated applications add the columns of new fields to existing tables when
   they start, with the field's default for the rows already there, and refuse to
   start when a new required field has no value to give them.
+- Ship Codabra as release archives for Linux (static, x64 and arm64), macOS and
+  Windows, with `install.sh` and `install.ps1` that check the download and
+  remove the files of an earlier version on update, as npm packages
+  (`@ndnci/codabra` installs the binary for the system through an optional
+  dependency) and as the image `ghcr.io/ndnci/codabra`.
+- Remove the TypeScript implementation (`packages/core`, `packages/providers`,
+  the TypeScript CLI and `create-codabra`), the 0.2 example app and the 0.2
+  documentation; `codabra create` replaces `create-codabra`.
 - Target names in `codabra.yml` are checked against the available packs instead
   of a fixed list.
 

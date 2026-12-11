@@ -1,134 +1,57 @@
 # Docker
 
-Every Codabra project is scaffolded with a ready-to-use Docker setup. All
-configuration lives under the `docker/` directory at your project root.
+Every target writes a `Dockerfile` into its output directory: a multi-stage
+build that ends in a small image running the application as an unprivileged
+user.
 
-## Generated files
-
-```
-my-app/
-├── docker/
-│   ├── <provider>/
-│   │   └── Dockerfile          # provider-specific multi-stage image
-│   ├── docker-compose.dev.yml  # database services only (app runs locally)
-│   └── docker-compose.prod.yml # full stack: app + databases
-└── Makefile                    # shorthand commands for both environments
+```sh
+codabra build --target api              # docker build, tagged <app>-api:latest
+docker run --rm -p 8080:8080 -v api-data:/data my-app-api:latest
 ```
 
-Each provider gets its own `Dockerfile` inside `docker/<provider>/`. This lets
-every framework define its own build steps while sharing the same compose
-infrastructure.
+## The image
 
-The Docker config is regenerated automatically whenever you run:
+| Setting         | Value                                                     |
+| --------------- | --------------------------------------------------------- |
+| `PORT`          | The target's port; the server listens on it               |
+| `DATABASE_PATH` | `/data/app.db`: keep `/data` on a volume to keep the data |
+| User            | Unprivileged, owner of `/data`                            |
 
-- `codabra create` — initial scaffold
-- `codabra add-provider` — adds a new provider's Dockerfile and updates compose
-  services
-- `codabra upgrade` — syncs config to the latest Codabra conventions
+The database schema follows the specification at each start (see
+[Changing models](/format/reference#changing-models)), so deploying a new
+version is building and starting the new image on the same volume.
 
-## Development environment
+The base images are the versions the target pack pins (see
+[Available targets](/format/generate#available-targets)), which
+`codabra upgrade` moves to the latest releases.
 
-In dev mode only the **database services** run in Docker. The app itself runs
-locally (via `codabra dev`) for instant hot-reload.
+## Several targets
 
-### SQLite
+Each target is its own image. A Compose file that runs two of them side by side:
 
-SQLite is a local file — no Docker service is needed. `docker-compose.dev.yml`
-will be empty and `make dev-up` is a no-op.
-
-### PostgreSQL / MySQL
-
-```bash
-# Start database containers
-make dev-up
-
-# Then start the dev server (also starts containers automatically)
-pnpm codabra dev
+```yaml
+services:
+  api:
+    build: apps/api
+    ports: ['8080:8080']
+    volumes: ['api-data:/data']
+  web:
+    build: apps/web
+    ports: ['3000:3000']
+    volumes: ['web-data:/data']
+volumes:
+  api-data:
+  web-data:
 ```
 
-`codabra dev` automatically runs
-`docker compose -f docker/docker-compose.dev.yml up -d` before starting the app,
-so you rarely need to call `make dev-up` manually.
+## Codabra in Docker
 
-The generated `.env.local` in your app directory contains a pre-filled
-`DATABASE_URL` that matches the Docker service credentials:
+Codabra itself has an image, `ghcr.io/ndnci/codabra`, that holds only its static
+binary: generate in CI without installing anything.
 
-| Database   | `.env.local` value (default)                                  |
-| ---------- | ------------------------------------------------------------- |
-| PostgreSQL | `postgresql://postgres:postgres@localhost:5432/<project>_dev` |
-| MySQL      | `mysql://root:root@localhost:3306/<project>_dev`              |
-
-## Production environment
-
-The production compose file runs the full stack — app container(s) plus
-database(s).
-
-```bash
-# Build and start everything
-make prod-up
-
-# Or just build images without starting
-make prod-build
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ndnci/codabra generate
 ```
 
-Sensitive values (`POSTGRES_PASSWORD`, `DATABASE_URL`, etc.) must be provided
-via environment variables or a `.env` file at the project root — they are
-intentionally left unset in the generated config and will cause an explicit
-error if missing.
-
-Example `.env` for production:
-
-```env
-DATABASE_URL=postgresql://postgres:s3cr3t@postgres:5432/myapp_prod
-POSTGRES_PASSWORD=s3cr3t
-PORT=3000
-```
-
-The exposed application port depends on the provider (`3000` for Next.js and
-Node.js, `8000` for PHP and Symfony, and `8080` for Go). `codabra dev` uses that
-provider default unless `--port` is supplied.
-
-## Makefile reference
-
-| Target              | Description                                       |
-| ------------------- | ------------------------------------------------- |
-| `make dev-up`       | Start database containers in the background (dev) |
-| `make dev-down`     | Stop and remove database containers (dev)         |
-| `make dev-restart`  | Restart database containers (dev)                 |
-| `make dev-build`    | Rebuild database images (dev)                     |
-| `make prod-up`      | Start the full stack in the background (prod)     |
-| `make prod-down`    | Stop and remove all containers (prod)             |
-| `make prod-restart` | Restart all containers (prod)                     |
-| `make prod-build`   | Build all images (prod)                           |
-
-## Docker installation
-
-When you create a project or add a provider that requires a database service,
-Codabra checks whether Docker is installed:
-
-- **If Docker is found**: setup continues automatically.
-- **If Docker is missing on Linux**: you are prompted to install it via the
-  [official script](https://docs.docker.com/get-docker/)
-  (`curl -fsSL https://get.docker.com | sh`).
-- **If Docker is missing on macOS**: the CLI suggests
-  `brew install --cask docker` or
-  [Docker Desktop](https://docs.docker.com/get-docker/).
-- **If Docker is missing on Windows**: the CLI points to the
-  [Docker Desktop installer](https://docs.docker.com/get-docker/).
-
-You can always skip the install and run `make dev-up` manually later once Docker
-is available.
-
-## Adding a new provider
-
-Running `codabra add-provider` and selecting a new framework regenerates all
-Docker files. The new provider gets its own `docker/<provider>/Dockerfile` and —
-if it uses a different database — its corresponding service is added to both
-compose files.
-
-## Customising the Dockerfile
-
-The Dockerfile at `docker/<provider>/Dockerfile` is generated by Codabra but is
-yours to edit. It is **overwritten** on every `codabra upgrade` to stay in sync
-with new conventions — if you need project-specific customisations, add them
-after the last `FROM` stage or use a multi-stage `ONBUILD` approach.
+Tags: `X.Y.Z` for each release, `X.Y` and `latest` for releases without a
+suffix, and `edge` for the `main` branch.

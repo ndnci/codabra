@@ -35,14 +35,12 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      - name: Type-check
-        run: pnpm typecheck
+      - name: The npm launcher runs
+        # Without a platform package it must explain how to get one.
+        run: node packages/cli/bin/codabra.js --version 2>&1 | grep -q "no codabra binary for"
 
-      - name: Test
-        run: pnpm test
-
-      - name: Build
-        run: pnpm build
+      - name: Build the documentation
+        run: pnpm docs:build
 
   # The Rust workspace (crates/): formatting, lints, tests on every released platform, the
   # minimum Rust version and the dependency policy (deny.toml).

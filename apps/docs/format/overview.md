@@ -1,16 +1,10 @@
 <!-- cspell:ignore strng -->
 
-# Format 1 (preview)
+# The specification
 
-Codabra 0.3 replaces the JSON files of `config/` with a typed specification
-written in YAML (JSON works too), and its core with a native Rust compiler that
-needs no Node.js. This section describes the new format.
-
-::: warning Preview The compiler and the Go target are ready; the other targets
-arrive in the next releases, one language at a time. Until then, the published
-`@ndnci/codabra` package keeps the format described in
-[Config System](/config/overview). Build the new CLI from the repository with
-`cargo build --release -p codabra-cli`. :::
+A Codabra project is a `codabra.yml` file and a typed specification written in
+YAML (JSON works too). Codabra compiles it into one canonical model, then each
+target pack renders that model in its language.
 
 ## A project
 
@@ -66,14 +60,7 @@ and every implicit behaviour (identifiers, timestamps, request bodies, status
 codes, error responses) is spelled out in the model that targets render.
 `codabra inspect` prints that model as JSON.
 
-| Command                      | Description                                                     |
-| ---------------------------- | --------------------------------------------------------------- |
-| `codabra validate`           | Checks the project; `--format json` for tools. Exits 1 on error |
-| `codabra inspect`            | Prints the compiled application model                           |
-| `codabra generate`           | Writes the targets' code, see [Generating](./generate)          |
-| `codabra targets`            | Lists the target packs, see [Target packs](./packs)             |
-| `codabra migrate`            | Converts a Codabra 0.2 project, see [Migration](./migrate)      |
-| `codabra schema --out <DIR>` | Writes the JSON Schemas of the files                            |
+[Commands](/cli/commands) lists everything the `codabra` command does.
 
 Every command accepts `--dir <DIR>`; by default it uses the nearest directory
 with a `codabra.yml`.
