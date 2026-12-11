@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 Each release has a section, named after its version, which becomes the notes of
 its GitHub release.
 
-## Unreleased
+## 0.3.0
 
 Codabra is rewritten in Rust: one static binary, no Node.js needed.
 
