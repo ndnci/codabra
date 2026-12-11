@@ -7,6 +7,47 @@ use codabra_ir::{Action, Application, Expr, ExprKind, Relation, Step, Type};
 use crate::context::{account_name, action_name, builtin_name, op_name, rule_name, step_name, unary_name};
 use crate::pack::Capabilities;
 
+/// Every capability a pack can declare, by `[capabilities]` key, in the order the documentation
+/// lists them. Packs naming anything else are invalid.
+pub const KNOWN: &[(&str, &[&str])] = &[
+    ("types", &["string", "text", "int", "float", "bool", "uuid", "date", "datetime", "json", "password", "enum", "list"]),
+    ("relations", &["belongs_to", "has_many", "many_to_many"]),
+    ("actions", &["list", "get", "create", "update", "delete", "run", "redirect", "account"]),
+    ("account", &["register", "login", "logout", "me"]),
+    ("steps", &["let", "find", "list", "create", "update", "delete", "if", "call", "fail", "return"]),
+    ("operators", &["coalesce", "or", "and", "eq", "ne", "lt", "le", "gt", "ge", "in", "add", "sub", "mul", "div", "rem", "not", "neg"]),
+    ("builtins", &["len", "lower", "upper", "trim", "contains", "starts_with", "ends_with", "now", "today", "abs", "min", "max", "round"]),
+    ("rules", &["not_blank", "email", "url", "min_length", "max_length", "min", "max", "pattern"]),
+];
+
+impl Capabilities {
+    /// The lists of names, by `[capabilities]` key, in the order of [`KNOWN`].
+    pub fn lists(&self) -> [(&'static str, &[String]); 8] {
+        [
+            ("types", &self.types),
+            ("relations", &self.relations),
+            ("actions", &self.actions),
+            ("account", &self.account),
+            ("steps", &self.steps),
+            ("operators", &self.operators),
+            ("builtins", &self.builtins),
+            ("rules", &self.rules),
+        ]
+    }
+
+    /// A message naming the first capability that no application can use.
+    pub fn unknown(&self) -> Option<String> {
+        self.lists().into_iter().zip(KNOWN).find_map(|((key, names), (_, known))| {
+            names.iter().find(|name| !known.contains(&name.as_str())).map(|name| format!("capabilities.{key}: unknown `{name}`"))
+        })
+    }
+
+    /// The switches: `auth`, `policies`, `events`, `views`.
+    pub fn switches(&self) -> [(&'static str, bool); 4] {
+        [("auth", self.auth), ("policies", self.policies), ("events", self.events), ("views", self.views)]
+    }
+}
+
 /// One thing the application uses and the pack cannot render, with the first place it is used.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unsupported {

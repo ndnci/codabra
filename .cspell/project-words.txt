@@ -9,6 +9,7 @@ Dockerfiles
 dunder
 dunglas
 endmacro
+endoflife
 endset
 ERRMODE
 Errorf

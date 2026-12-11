@@ -48,6 +48,13 @@ This file is managed with
   templates over the base pack's; `each = "routes"` writes one file per path.
 - The node and php runtimes no longer write responses themselves, so frameworks
   can share them.
+- Keep the target packs current: `cargo xtask targets update` moves the versions
+  a pack pins to the latest releases of their `[sources]`, bumps its revision
+  and regenerates its `[[locks]]`; the weekly **Targets update** workflow opens
+  a pull request with the result.
+- Generate the table of targets and the new **Capabilities** page from the packs
+  (`cargo xtask targets docs`, checked by CI). A pack that lists an unknown
+  capability is invalid, and `[check]` may use `{{ versions.x }}`.
 - Add the conformance suite (`conformance/`): one application and HTTP tests
   that every target must pass in Docker, run by CI.
 - Narrow optional values through `and`, `or` and `not` in conditions.

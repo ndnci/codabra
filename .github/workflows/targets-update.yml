@@ -1,0 +1,58 @@
+# Keeps the target packs on the latest releases of their languages, frameworks and libraries:
+# every Monday, `cargo xtask targets update` moves the pinned versions, regenerates the lock
+# files and the generated documentation, and this workflow opens (or refreshes) a pull request
+# with the changes. Its CI run, conformance suite included, shows whether the templates still fit:
+# green needs a review only; red means a framework changed shape and the templates need work.
+name: Targets update
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: targets-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update the target packs
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: chore/targets-update
+      TITLE: 'chore(targets): update the pinned versions'
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Move the versions to the latest releases
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: cargo xtask targets update --summary "$RUNNER_TEMP/summary.md"
+
+      - name: Open or refresh the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then
+            echo "Every target pack pins the latest releases."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --force-create "$BRANCH"
+          git commit --all --quiet --message "$TITLE"
+          git push --force origin "$BRANCH"
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/summary.md"
+          else
+            gh pr create --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/summary.md"
+          fi
+          # A pull request opened with the workflow token starts no workflow: start CI here.
+          gh workflow run ci.yml --ref "$BRANCH"

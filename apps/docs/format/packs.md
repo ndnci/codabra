@@ -36,6 +36,9 @@ databases = ["sqlite"]
 [versions]            # pinned versions, available to templates as `versions`
 go = "1.27"
 
+[sources]             # where `cargo xtask targets update` finds the latest releases
+go = "endoflife:go"   # also npm:, packagist:, go: (modules), github:<owner>/<repo>
+
 [naming]
 initialisms = ["id", "url"]   # userId → UserID
 reserved = ["type", "func"]   # a local named `type` becomes `type_`
@@ -51,8 +54,13 @@ actions = ["list", "get", "create", "update", "delete"]
 auth = false
 
 [check]               # how the conformance suite checks the code (optional)
-image = "golang:1.27-alpine"
+image = "golang:{{ versions.go }}-alpine"
 command = 'test -z "$(gofmt -l .)" && go vet ./...'
+
+[[locks]]             # lock files regenerated when versions move (optional)
+image = "golang:{{ versions.go }}-alpine"
+command = "go mod tidy"
+files = [{ output = "go.sum", template = "go.sum" }]
 
 [[files]]
 source = "model.md.j2"                 # in templates/
@@ -65,7 +73,9 @@ owner = "codabra"                      # or "user": written once, then never tou
 Capabilities list types, relations (`belongs_to`, `has_many`, `many_to_many`),
 actions, account operations, function steps, operators, built-in functions and
 validation rules, and switch auth, policies, events and views on or off. The
-generation stops when the specification uses something the pack does not list.
+generation stops when the specification uses something the pack does not list,
+and a pack that lists an unknown name is invalid. [Capabilities](./capabilities)
+compares the built-in packs.
 
 A file whose `owner` is `user` is a place for code of your own: Codabra writes
 it when it is missing and never overwrites or deletes it.
@@ -122,6 +132,20 @@ its `?`). Functions: `type_message(type)` and `code_for_status(status)`.
 Output is tidied: trailing spaces and leading blank lines are removed, runs of
 blank lines collapse into one (`[output] collapse_blank_lines = false` keeps
 them), and every file ends with one newline.
+
+## Keeping packs current
+
+The built-in packs pin the latest stable release of their language, framework
+and libraries. `cargo xtask targets update`, run every week by the **Targets
+update** workflow, looks each `[versions]` entry up in its `[sources]`, keeps
+the precision it is written with (`1.14` stays a minor version), bumps the
+revision of every pack that changes, regenerates the lock files of these packs
+and of the packs that extend them, and opens a pull request. Its conformance run
+shows whether the templates still fit the new versions.
+
+`cargo xtask targets locks` regenerates the lock files without moving a version,
+and `cargo xtask targets docs` rewrites the pages generated from the packs (the
+table of targets and [Capabilities](./capabilities)), which CI checks.
 
 ## Conformance
 

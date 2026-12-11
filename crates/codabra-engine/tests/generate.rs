@@ -1,6 +1,8 @@
 //! Generates whole projects on disk: what the built-in packs render, and how regenerating keeps
 //! the files in step with the specification (no dead file, no lost edit).
 
+// cspell:ignore strnig
+
 // Test helpers fail loudly.
 #![allow(clippy::unwrap_used)]
 
@@ -327,4 +329,20 @@ fn a_pack_that_extends_itself_in_a_loop_is_an_error() {
     }
     let error = plan(dir.path(), false).unwrap_err();
     assert!(error.to_string().contains("pack.extends"), "{error}");
+}
+
+#[test]
+fn a_pack_with_an_unknown_capability_is_invalid() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings = "version: 1\nname: shop\ntargets:\n  api:\n    target: typo\n    output: out\n";
+    write_project(dir.path(), settings, &[("catalog.yml", CATALOG)]);
+    let pack = dir.path().join(".codabra/targets/typo");
+    fs::create_dir_all(&pack).unwrap();
+    fs::write(
+        pack.join("target.toml"),
+        "files = []\n\n[pack]\nname = \"typo\"\ntitle = \"Typo\"\ndescription = \"\"\nrevision = 1\nir_version = 1\ndefault_port = 8080\ndatabases = [\"sqlite\"]\n\n[capabilities]\ntypes = [\"string\", \"strnig\"]\n",
+    )
+    .unwrap();
+    let error = plan(dir.path(), false).unwrap_err();
+    assert!(error.to_string().contains("capabilities.types: unknown `strnig`"), "{error}");
 }
