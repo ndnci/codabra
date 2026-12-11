@@ -34,7 +34,7 @@ This file is managed with
   `Dockerfile`, formatted as `gofmt` does.
 - Add the `node` target: an Express 5 API in TypeScript run directly by Node.js
   26, on `node:sqlite`, checked with `tsc`.
-- Add the `php` target: a PHP 8.5 API served by FrankenPHP, on PDO SQLite,
+- Add the `php` target: a PHP 8.6 API served by FrankenPHP, on PDO SQLite,
   without dependencies, checked with PHPStan at level 8.
 - Error bodies list `code`, `message` and `fields` in that order, with the
   fields sorted by name, in every target.
