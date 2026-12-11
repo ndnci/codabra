@@ -70,9 +70,10 @@ Codabra is rewritten in Rust: one static binary, no Node.js needed.
   start when a new required field has no value to give them.
 - Ship Codabra as release archives for Linux (static, x64 and arm64), macOS and
   Windows, with `install.sh` and `install.ps1` that check the download and
-  remove the files of an earlier version on update, as npm packages
-  (`@ndnci/codabra` installs the binary for the system through an optional
-  dependency) and as the image `ghcr.io/ndnci/codabra`.
+  remove the files of an earlier version on update, as the npm package
+  `@ndnci/codabra` (a launcher that downloads the binary for the system from the
+  release on its first run and checks it against `SHA256SUMS`) and as the image
+  `ghcr.io/ndnci/codabra`.
 - Add the desktop application, `codabra-desktop`, built with GPUI: recent
   projects and a new project form, an overview that draws the APIs, models and
   functions and how they connect on a canvas, an editor of the specification

@@ -1,6 +1,7 @@
 # Builds every archive of a version (the command line and the desktop application) when its
 # tag (vX.Y.Z) is pushed, publishes the GitHub release with checksums, the installers and build
-# provenance attestations, then the npm packages.
+# provenance attestations, then the npm package @ndnci/codabra (a launcher that downloads the
+# binary of its version from that release on its first run).
 #
 # Pushing the tag is the maintainer's decision to release: nothing is published before the
 # version check and every build have passed. Versions with a suffix (0.3.0-rc.1) are marked as
@@ -111,7 +112,9 @@ jobs:
         with:
           persist-credentials: false
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
+        run: |
+          # shellcheck disable=SC2086 # a list of packages, split on purpose
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
       - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
       - run: cargo build --release --locked -p codabra-desktop --target "$TARGET"
       - name: The binary runs
@@ -191,10 +194,10 @@ jobs:
 
   npm:
     name: Publish to npm
+    # After the release: the launcher downloads its binary from it.
     needs: [version, release]
     runs-on: ubuntu-24.04
-    # Trusted publishing (OIDC) for each package, configured on npmjs.com; NPM_TOKEN serves
-    # for packages that do not exist yet.
+    # Trusted publishing (OIDC), configured for @ndnci/codabra on npmjs.com: no token.
     permissions:
       contents: read
       id-token: write
@@ -209,19 +212,11 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
-      - run: packaging/npm.sh "$VERSION" dist
-      - name: Publish the platform packages, then @ndnci/codabra
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install --global npm@latest
+      - run: packaging/npm.sh "$VERSION"
+      - name: Publish @ndnci/codabra
         run: |
           tag=latest
           [ "$PRERELEASE" = true ] && tag=next
-          for package in target/npm/*/; do
-            [ "$(basename "$package")" = codabra ] && continue
-            npm publish "$package" --access public --provenance --tag "$tag"
-          done
           npm publish target/npm/codabra --access public --provenance --tag "$tag"

@@ -16,3 +16,6 @@ target/
 # Copied at publish time (see packages/cli/package.json prepack/postpack)
 packages/cli/README.md
 packages/cli/CHANGELOG.md
+
+# The binary the npm launcher downloads
+packages/cli/vendor
