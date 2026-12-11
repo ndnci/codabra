@@ -1,0 +1,20 @@
+{
+  "$schema": "../../.codabra/schemas/model.schema.json",
+  "name": "Article",
+  "fields": {
+    "title": "string",
+    "body": {
+      "type": "string",
+      "required": false
+    },
+    "published": {
+      "type": "boolean",
+      "default": false
+    },
+    "createdAt": "date_now",
+    "userId": {
+      "type": "string",
+      "required": false
+    }
+  }
+}

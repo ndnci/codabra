@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+views:
+  Home:
+    path: /
+    title: Blog
+    root:
+      type: container
+      children:
+        - { type: heading, label: Latest posts }
+        - { type: list, model: Post, endpoint: GET /api/posts }
+
+  SignIn:
+    path: /sign-in
+    title: Sign in
+    root:
+      type: form
+      endpoint: POST /api/auth/login
+      children:
+        - { type: email, field: email, label: Email }
+        - { type: password, field: password, label: Password }
+        - { type: button, label: Sign in }

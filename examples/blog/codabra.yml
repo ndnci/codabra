@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/codabra.schema.json
+version: 1
+name: blog
+features: [auth, comments]
+
+targets:
+  api:
+    target: go
+    database: sqlite
+    port: 8080

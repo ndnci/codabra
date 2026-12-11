@@ -1,0 +1,31 @@
+[package]
+name = "codabra-cli"
+description = "The codabra command: validate, inspect and migrate Codabra projects"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "codabra"
+path = "src/main.rs"
+
+[dependencies]
+anstream.workspace = true
+anstyle.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+codabra-compiler.workspace = true
+codabra-config.workspace = true
+codabra-ir.workspace = true
+codabra-migrate.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

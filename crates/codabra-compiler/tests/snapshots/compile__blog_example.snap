@@ -1,0 +1,870 @@
+---
+source: crates/codabra-compiler/tests/compile.rs
+expression: compilation.application
+---
+{
+  "ir_version": 1,
+  "name": "blog",
+  "features": [
+    "auth",
+    "comments"
+  ],
+  "enums": [
+    {
+      "name": "PostStatus",
+      "values": [
+        "draft",
+        "published"
+      ]
+    }
+  ],
+  "models": [
+    {
+      "name": "Post",
+      "table": "posts",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "generated": "uuid",
+          "visibility": "read_only"
+        },
+        {
+          "name": "author",
+          "type": "Account",
+          "relation": {
+            "kind": "belongs_to",
+            "model": "Account"
+          },
+          "visibility": "read_only"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 200
+            }
+          ]
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "unique": true,
+          "rules": [
+            {
+              "rule": "pattern",
+              "value": "^[a-z0-9-]+$",
+              "message": "Use lowercase letters, digits and dashes"
+            }
+          ]
+        },
+        {
+          "name": "body",
+          "type": "text"
+        },
+        {
+          "name": "status",
+          "type": "PostStatus",
+          "default": {
+            "kind": "string",
+            "value": "draft"
+          }
+        },
+        {
+          "name": "publishedAt",
+          "type": "datetime",
+          "optional": true,
+          "visibility": "read_only"
+        },
+        {
+          "name": "createdAt",
+          "type": "datetime",
+          "generated": "created_at",
+          "visibility": "read_only"
+        },
+        {
+          "name": "updatedAt",
+          "type": "datetime",
+          "generated": "updated_at",
+          "visibility": "read_only"
+        }
+      ],
+      "owner": "author"
+    },
+    {
+      "name": "Account",
+      "table": "accounts",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "generated": "uuid",
+          "visibility": "read_only"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "unique": true,
+          "rules": [
+            {
+              "rule": "email"
+            }
+          ]
+        },
+        {
+          "name": "password",
+          "type": "password",
+          "visibility": "write_only",
+          "rules": [
+            {
+              "rule": "min_length",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "name": "createdAt",
+          "type": "datetime",
+          "generated": "created_at",
+          "visibility": "read_only"
+        },
+        {
+          "name": "updatedAt",
+          "type": "datetime",
+          "generated": "updated_at",
+          "visibility": "read_only"
+        }
+      ]
+    },
+    {
+      "name": "Comment",
+      "table": "comments",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "generated": "uuid",
+          "visibility": "read_only"
+        },
+        {
+          "name": "author",
+          "type": "Account",
+          "relation": {
+            "kind": "belongs_to",
+            "model": "Account"
+          },
+          "visibility": "read_only"
+        },
+        {
+          "name": "resourceType",
+          "type": "string",
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "name": "resourceId",
+          "type": "uuid"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 5000
+            }
+          ]
+        },
+        {
+          "name": "createdAt",
+          "type": "datetime",
+          "generated": "created_at",
+          "visibility": "read_only"
+        },
+        {
+          "name": "updatedAt",
+          "type": "datetime",
+          "generated": "updated_at",
+          "visibility": "read_only"
+        }
+      ],
+      "owner": "author"
+    }
+  ],
+  "auth": {
+    "model": "Account",
+    "identifier": "email",
+    "password": "password",
+    "session_days": 30
+  },
+  "functions": [
+    {
+      "name": "PublishPost",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "returns": "Post",
+      "steps": [
+        {
+          "step": "find",
+          "name": "post",
+          "model": "Post",
+          "filter": [
+            {
+              "field": "id",
+              "value": {
+                "source": "id",
+                "type": "uuid"
+              }
+            }
+          ]
+        },
+        {
+          "step": "if",
+          "condition": {
+            "source": "post == null",
+            "type": "bool"
+          },
+          "then": [
+            {
+              "step": "fail",
+              "status": 404,
+              "code": "not_found",
+              "message": "Post not found"
+            }
+          ]
+        },
+        {
+          "step": "if",
+          "condition": {
+            "source": "post.author != user.id",
+            "type": "bool"
+          },
+          "then": [
+            {
+              "step": "fail",
+              "status": 403,
+              "code": "forbidden",
+              "message": "Only the author can publish this post"
+            }
+          ]
+        },
+        {
+          "step": "update",
+          "name": "published",
+          "model": "Post",
+          "id": {
+            "source": "id",
+            "type": "uuid"
+          },
+          "data": [
+            {
+              "field": "status",
+              "value": {
+                "source": "'published'",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        {
+          "step": "return",
+          "value": {
+            "source": "published",
+            "type": "Post"
+          }
+        }
+      ],
+      "description": "Publishes a draft of the signed-in author."
+    },
+    {
+      "name": "StampPublication",
+      "params": [
+        {
+          "name": "post",
+          "type": "Post"
+        }
+      ],
+      "steps": [
+        {
+          "step": "if",
+          "condition": {
+            "source": "post.status == 'published' && post.publishedAt == null",
+            "type": "bool"
+          },
+          "then": [
+            {
+              "step": "update",
+              "model": "Post",
+              "id": {
+                "source": "post.id",
+                "type": "uuid"
+              },
+              "data": [
+                {
+                  "field": "publishedAt",
+                  "value": {
+                    "source": "now()",
+                    "type": "datetime"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "description": "Records when a post is first published."
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/posts/:id/publish",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "action": {
+        "kind": "run",
+        "function": "PublishPost",
+        "args": [
+          {
+            "field": "id",
+            "value": {
+              "source": "id",
+              "type": "uuid"
+            }
+          }
+        ]
+      },
+      "auth": true,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/register",
+      "body": [
+        {
+          "name": "email",
+          "type": "string",
+          "rules": [
+            {
+              "rule": "email"
+            }
+          ]
+        },
+        {
+          "name": "password",
+          "type": "password",
+          "rules": [
+            {
+              "rule": "min_length",
+              "value": 8
+            }
+          ]
+        }
+      ],
+      "action": {
+        "kind": "account",
+        "operation": "register"
+      },
+      "auth": false,
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "body": [
+        {
+          "name": "email",
+          "type": "string"
+        },
+        {
+          "name": "password",
+          "type": "string"
+        }
+      ],
+      "action": {
+        "kind": "account",
+        "operation": "login"
+      },
+      "auth": false,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "action": {
+        "kind": "account",
+        "operation": "logout"
+      },
+      "auth": true,
+      "status": 204
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "action": {
+        "kind": "account",
+        "operation": "me"
+      },
+      "auth": true,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/posts",
+      "query": [
+        {
+          "name": "status",
+          "type": "PostStatus",
+          "optional": true
+        },
+        {
+          "name": "author",
+          "type": "uuid",
+          "optional": true
+        }
+      ],
+      "action": {
+        "kind": "list",
+        "model": "Post",
+        "filters": [
+          "status",
+          "author"
+        ]
+      },
+      "auth": false,
+      "policy": "PostPolicy",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/posts/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "action": {
+        "kind": "get",
+        "model": "Post",
+        "id_param": "id"
+      },
+      "auth": false,
+      "policy": "PostPolicy",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/posts",
+      "body": [
+        {
+          "name": "title",
+          "type": "string",
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 200
+            }
+          ]
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "rules": [
+            {
+              "rule": "pattern",
+              "value": "^[a-z0-9-]+$",
+              "message": "Use lowercase letters, digits and dashes"
+            }
+          ]
+        },
+        {
+          "name": "body",
+          "type": "text"
+        },
+        {
+          "name": "status",
+          "type": "PostStatus",
+          "optional": true
+        }
+      ],
+      "action": {
+        "kind": "create",
+        "model": "Post"
+      },
+      "auth": true,
+      "policy": "PostPolicy",
+      "status": 201
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/posts/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "body": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true,
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 200
+            }
+          ]
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "optional": true,
+          "rules": [
+            {
+              "rule": "pattern",
+              "value": "^[a-z0-9-]+$",
+              "message": "Use lowercase letters, digits and dashes"
+            }
+          ]
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "PostStatus",
+          "optional": true
+        }
+      ],
+      "action": {
+        "kind": "update",
+        "model": "Post",
+        "id_param": "id"
+      },
+      "auth": true,
+      "policy": "PostPolicy",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/posts/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "action": {
+        "kind": "delete",
+        "model": "Post",
+        "id_param": "id"
+      },
+      "auth": true,
+      "policy": "PostPolicy",
+      "status": 204
+    },
+    {
+      "method": "GET",
+      "path": "/api/comments",
+      "query": [
+        {
+          "name": "resourceType",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "resourceId",
+          "type": "uuid",
+          "optional": true
+        }
+      ],
+      "action": {
+        "kind": "list",
+        "model": "Comment",
+        "filters": [
+          "resourceType",
+          "resourceId"
+        ]
+      },
+      "auth": false,
+      "policy": "CommentPolicy",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/comments/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "action": {
+        "kind": "get",
+        "model": "Comment",
+        "id_param": "id"
+      },
+      "auth": false,
+      "policy": "CommentPolicy",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/comments",
+      "body": [
+        {
+          "name": "resourceType",
+          "type": "string",
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "name": "resourceId",
+          "type": "uuid"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 5000
+            }
+          ]
+        }
+      ],
+      "action": {
+        "kind": "create",
+        "model": "Comment"
+      },
+      "auth": true,
+      "policy": "CommentPolicy",
+      "status": 201
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/comments/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "body": [
+        {
+          "name": "resourceType",
+          "type": "string",
+          "optional": true,
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "name": "resourceId",
+          "type": "uuid",
+          "optional": true
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "optional": true,
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 5000
+            }
+          ]
+        }
+      ],
+      "action": {
+        "kind": "update",
+        "model": "Comment",
+        "id_param": "id"
+      },
+      "auth": true,
+      "policy": "CommentPolicy",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/comments/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "action": {
+        "kind": "delete",
+        "model": "Comment",
+        "id_param": "id"
+      },
+      "auth": true,
+      "policy": "CommentPolicy",
+      "status": 204
+    }
+  ],
+  "policies": [
+    {
+      "name": "PostPolicy",
+      "model": "Post",
+      "rules": [
+        {
+          "actions": [
+            "read"
+          ],
+          "condition": {
+            "source": "resource.status == 'published' || resource.author == user.id",
+            "type": "bool"
+          }
+        },
+        {
+          "actions": [
+            "create"
+          ],
+          "condition": {
+            "source": "user != null",
+            "type": "bool"
+          }
+        },
+        {
+          "actions": [
+            "update",
+            "delete"
+          ],
+          "condition": {
+            "source": "resource.author == user.id",
+            "type": "bool"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CommentPolicy",
+      "model": "Comment",
+      "rules": [
+        {
+          "actions": [
+            "read",
+            "create"
+          ]
+        },
+        {
+          "actions": [
+            "update",
+            "delete"
+          ],
+          "condition": {
+            "source": "resource.author == user.id",
+            "type": "bool"
+          }
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "model": "Post",
+      "event": "updated",
+      "function": "StampPublication"
+    }
+  ],
+  "views": [
+    {
+      "name": "Home",
+      "path": "/",
+      "title": "Blog",
+      "root": {
+        "kind": "container",
+        "children": [
+          {
+            "kind": "heading",
+            "label": "Latest posts"
+          },
+          {
+            "kind": "list",
+            "model": "Post",
+            "endpoint": "GET /api/posts"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SignIn",
+      "path": "/sign-in",
+      "title": "Sign in",
+      "root": {
+        "kind": "form",
+        "endpoint": "POST /api/auth/login",
+        "children": [
+          {
+            "kind": "email",
+            "label": "Email",
+            "field": "email"
+          },
+          {
+            "kind": "password",
+            "label": "Password",
+            "field": "password"
+          },
+          {
+            "kind": "button",
+            "label": "Sign in"
+          }
+        ]
+      }
+    }
+  ]
+}

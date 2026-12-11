@@ -1,0 +1,469 @@
+---
+source: crates/codabra-compiler/tests/compile.rs
+expression: application
+---
+{
+  "ir_version": 1,
+  "name": "test",
+  "features": [
+    "auth",
+    "admin",
+    "comments"
+  ],
+  "enums": [
+    {
+      "name": "AccountRole",
+      "values": [
+        "member",
+        "admin"
+      ]
+    }
+  ],
+  "models": [
+    {
+      "name": "Account",
+      "table": "accounts",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "generated": "uuid",
+          "visibility": "read_only"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "unique": true,
+          "rules": [
+            {
+              "rule": "email"
+            }
+          ]
+        },
+        {
+          "name": "password",
+          "type": "password",
+          "visibility": "write_only",
+          "rules": [
+            {
+              "rule": "min_length",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "name": "role",
+          "type": "AccountRole",
+          "default": {
+            "kind": "string",
+            "value": "member"
+          },
+          "visibility": "read_only"
+        },
+        {
+          "name": "createdAt",
+          "type": "datetime",
+          "generated": "created_at",
+          "visibility": "read_only"
+        },
+        {
+          "name": "updatedAt",
+          "type": "datetime",
+          "generated": "updated_at",
+          "visibility": "read_only"
+        }
+      ]
+    },
+    {
+      "name": "Comment",
+      "table": "comments",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "generated": "uuid",
+          "visibility": "read_only"
+        },
+        {
+          "name": "author",
+          "type": "Account",
+          "relation": {
+            "kind": "belongs_to",
+            "model": "Account"
+          },
+          "visibility": "read_only"
+        },
+        {
+          "name": "resourceType",
+          "type": "string",
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "name": "resourceId",
+          "type": "uuid"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 5000
+            }
+          ]
+        },
+        {
+          "name": "createdAt",
+          "type": "datetime",
+          "generated": "created_at",
+          "visibility": "read_only"
+        },
+        {
+          "name": "updatedAt",
+          "type": "datetime",
+          "generated": "updated_at",
+          "visibility": "read_only"
+        }
+      ],
+      "owner": "author"
+    }
+  ],
+  "auth": {
+    "model": "Account",
+    "identifier": "email",
+    "password": "password",
+    "session_days": 30
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/auth/register",
+      "body": [
+        {
+          "name": "email",
+          "type": "string",
+          "rules": [
+            {
+              "rule": "email"
+            }
+          ]
+        },
+        {
+          "name": "password",
+          "type": "password",
+          "rules": [
+            {
+              "rule": "min_length",
+              "value": 8
+            }
+          ]
+        }
+      ],
+      "action": {
+        "kind": "account",
+        "operation": "register"
+      },
+      "auth": false,
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "body": [
+        {
+          "name": "email",
+          "type": "string"
+        },
+        {
+          "name": "password",
+          "type": "string"
+        }
+      ],
+      "action": {
+        "kind": "account",
+        "operation": "login"
+      },
+      "auth": false,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "action": {
+        "kind": "account",
+        "operation": "logout"
+      },
+      "auth": true,
+      "status": 204
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "action": {
+        "kind": "account",
+        "operation": "me"
+      },
+      "auth": true,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/accounts",
+      "action": {
+        "kind": "list",
+        "model": "Account",
+        "filters": []
+      },
+      "auth": true,
+      "policy": "AdminOnly",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/accounts/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "action": {
+        "kind": "get",
+        "model": "Account",
+        "id_param": "id"
+      },
+      "auth": true,
+      "policy": "AdminOnly",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/accounts/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "action": {
+        "kind": "delete",
+        "model": "Account",
+        "id_param": "id"
+      },
+      "auth": true,
+      "policy": "AdminOnly",
+      "status": 204
+    },
+    {
+      "method": "GET",
+      "path": "/api/comments",
+      "query": [
+        {
+          "name": "resourceType",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "resourceId",
+          "type": "uuid",
+          "optional": true
+        }
+      ],
+      "action": {
+        "kind": "list",
+        "model": "Comment",
+        "filters": [
+          "resourceType",
+          "resourceId"
+        ]
+      },
+      "auth": false,
+      "policy": "CommentPolicy",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/comments/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "action": {
+        "kind": "get",
+        "model": "Comment",
+        "id_param": "id"
+      },
+      "auth": false,
+      "policy": "CommentPolicy",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/comments",
+      "body": [
+        {
+          "name": "resourceType",
+          "type": "string",
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "name": "resourceId",
+          "type": "uuid"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 5000
+            }
+          ]
+        }
+      ],
+      "action": {
+        "kind": "create",
+        "model": "Comment"
+      },
+      "auth": true,
+      "policy": "CommentPolicy",
+      "status": 201
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/comments/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "body": [
+        {
+          "name": "resourceType",
+          "type": "string",
+          "optional": true,
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "name": "resourceId",
+          "type": "uuid",
+          "optional": true
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "optional": true,
+          "rules": [
+            {
+              "rule": "not_blank"
+            },
+            {
+              "rule": "max_length",
+              "value": 5000
+            }
+          ]
+        }
+      ],
+      "action": {
+        "kind": "update",
+        "model": "Comment",
+        "id_param": "id"
+      },
+      "auth": true,
+      "policy": "CommentPolicy",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/comments/:id",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid"
+        }
+      ],
+      "action": {
+        "kind": "delete",
+        "model": "Comment",
+        "id_param": "id"
+      },
+      "auth": true,
+      "policy": "CommentPolicy",
+      "status": 204
+    }
+  ],
+  "policies": [
+    {
+      "name": "AdminOnly",
+      "model": "Account",
+      "rules": [
+        {
+          "actions": [
+            "read",
+            "update",
+            "delete"
+          ],
+          "condition": {
+            "source": "user.role == 'admin'",
+            "type": "bool"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CommentPolicy",
+      "model": "Comment",
+      "rules": [
+        {
+          "actions": [
+            "read",
+            "create"
+          ]
+        },
+        {
+          "actions": [
+            "update",
+            "delete"
+          ],
+          "condition": {
+            "source": "resource.author == user.id",
+            "type": "bool"
+          }
+        }
+      ]
+    }
+  ]
+}

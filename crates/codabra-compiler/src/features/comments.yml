@@ -1,0 +1,28 @@
+# Comments on any record, written by signed-in accounts. Requires the auth feature.
+models:
+  Comment:
+    owner: author
+    timestamps: true
+    fields:
+      author: Account
+      resourceType:
+        type: string
+        rules: [not_blank, { max_length: 100 }]
+      resourceId: uuid
+      body:
+        type: text
+        rules: [not_blank, { max_length: 5000 }]
+
+policies:
+  CommentPolicy:
+    model: Comment
+    rules:
+      - allow: [read, create]
+      - allow: [update, delete]
+        when: owner
+
+resources:
+  Comment:
+    auth: [create, update, delete]
+    policy: CommentPolicy
+    filters: [resourceType, resourceId]

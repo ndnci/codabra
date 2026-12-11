@@ -1,0 +1,15 @@
+---
+source: crates/codabra-compiler/tests/compile.rs
+expression: "errors(\"features: [auth]\\n\",\n\"\nmodels:\n  Note:\n    owner: author\n    fields:\n      author: Account\n      text: string\nfunctions:\n  Archive:\n    params:\n      noteId: uuid\n    steps:\n      - delete: Note\n        id: noteId\nendpoints:\n  get /notes: list Note\n  GET /api/notes: list Note\n  POST /notes:\n    create: Note\n  DELETE /notes/:id/archive: run Archive\n  GET /home: redirect home\n  GET /notes/:id: { get: Note, update: Note }\n  PUT /notes/:id: get Note\n  GET /notes/search:\n    list: Note\n    query: { txt: string, author: int }\n  GET /Notes/: list Note\nresources:\n  Note:\n    only: [list, show]\n\")"
+---
+error: codabra/spec.yml: endpoints."get /notes": unknown method `get` (write `GET`)
+error: codabra/spec.yml: endpoints."POST /notes": creating a Note sets `author` to the signed-in account, so the endpoint needs one (add `auth: true`)
+error: codabra/spec.yml: endpoints."DELETE /notes/:id/archive": the path parameter `:id` is not a parameter of Archive
+error: codabra/spec.yml: endpoints."GET /home".redirect: redirect to a path (`/login`) or a URL (`https://...`), not `home`
+error: codabra/spec.yml: endpoints."GET /notes/:id": an endpoint does one thing, and this one has get, update
+error: codabra/spec.yml: endpoints."PUT /notes/:id": `get` answers GET requests, not PUT
+error: codabra/spec.yml: endpoints."GET /notes/search".query.txt: a list filters by the fields of Note, which has no field `txt` (did you mean `text`?)
+error: codabra/spec.yml: endpoints."GET /notes/search".query.author: `author` filters Note.author, which is uuid, not int
+error: codabra/spec.yml: endpoints."GET /Notes/": remove the `/` at the end of `/Notes/`
+error: codabra/spec.yml: resources.Note.only[1]: unknown action `show` (actions: list, get, create, update, delete)
+error: codabra/spec.yml: resources.Note: `GET /api/notes` is already defined (codabra/spec.yml: endpoints."GET /api/notes")

@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+enums:
+  PostStatus: [draft, published]
+
+models:
+  Post:
+    owner: author
+    timestamps: true
+    fields:
+      author: Account
+      title:
+        type: string
+        rules: [not_blank, { max_length: 200 }]
+      slug:
+        type: string
+        unique: true
+        rules: [{ pattern: '^[a-z0-9-]+$', message: 'Use lowercase letters, digits and dashes' }]
+      body: text
+      status:
+        type: PostStatus
+        default: draft
+      publishedAt:
+        type: datetime?
+        readonly: true
+
+policies:
+  PostPolicy:
+    model: Post
+    rules:
+      - allow: read
+        when: resource.status == 'published' or resource.author == user.id
+      - allow: create
+        when: user != null
+      - allow: [update, delete]
+        when: owner
+
+resources:
+  Post:
+    auth: [create, update, delete]
+    policy: PostPolicy
+    filters: [status, author]
+
+functions:
+  PublishPost:
+    description: Publishes a draft of the signed-in author.
+    params:
+      id: uuid
+    returns: Post
+    steps:
+      - find: Post
+        where: { id: id }
+        as: post
+      - if: post == null
+        then:
+          - fail: { status: 404, message: Post not found }
+      - if: post.author != user.id
+        then:
+          - fail: { status: 403, message: Only the author can publish this post }
+      - update: Post
+        id: id
+        data: { status: "'published'" }
+        as: published
+      - return: published
+
+  StampPublication:
+    description: Records when a post is first published.
+    params:
+      post: Post
+    steps:
+      - if: post.status == 'published' and post.publishedAt == null
+        then:
+          - update: Post
+            id: post.id
+            data: { publishedAt: now() }
+
+endpoints:
+  POST /api/posts/:id/publish:
+    run: PublishPost
+    auth: true
+
+events:
+  Post.updated: StampPublication

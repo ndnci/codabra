@@ -1,0 +1,1058 @@
+{
+  "$id": "https://ndnci.github.io/codabra/schemas/codabra.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Codabra project",
+  "description": "`codabra.yml`: project settings, and optionally specification sections.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Editor hint; ignored by Codabra.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "version": {
+      "description": "Format version of this project. Always 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "name": {
+      "description": "Application name; defaults to the project directory name.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "include": {
+      "description": "Directories, relative to this file, whose `.yml`, `.yaml` and `.json` files are\nspecification documents. Defaults to `[codabra]`.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "features": {
+      "description": "Built-in feature kits to add: `auth`, `admin`, `comments`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "targets": {
+      "description": "Generated applications, by name. The name is the target unless `target` is given.",
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TargetSpec"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "enums": {
+      "description": "Named sets of string values, used as field types: `Role: [member, admin]`.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "models": {
+      "description": "Persisted entities, by PascalCase name.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/ModelSpec"
+      }
+    },
+    "auth": {
+      "description": "Accounts and sessions. At most one document may declare it.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AuthSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "functions": {
+      "description": "Application logic, by PascalCase name.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/FunctionSpec"
+      }
+    },
+    "endpoints": {
+      "description": "HTTP endpoints, keyed by `METHOD /path`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/EndpointSpec"
+      }
+    },
+    "resources": {
+      "description": "CRUD endpoints for a model, keyed by the model name.",
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ResourceSpec"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "policies": {
+      "description": "Authorization rules, by PascalCase name.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/PolicySpec"
+      }
+    },
+    "events": {
+      "description": "Functions to call after a record is written, keyed by `Model.created`,\n`Model.updated` or `Model.deleted`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/OneOrMany"
+      }
+    },
+    "views": {
+      "description": "Pages (experimental).",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/ViewSpec"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "$defs": {
+    "TargetSpec": {
+      "description": "One generated application.",
+      "type": "object",
+      "properties": {
+        "target": {
+          "description": "The target pack: `nextjs`, `node`, `php`, `go` or `symfony`. Defaults to the name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "output": {
+          "description": "Output directory, relative to the project. Defaults to `apps/<name>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "database": {
+          "description": "Defaults to `sqlite`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Database"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "port": {
+          "description": "Port of the development server; defaults to the target's usual port.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "options": {
+          "description": "Settings specific to the target pack (for `nextjs`: `orm: drizzle | prisma`).",
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "Database": {
+      "type": "string",
+      "enum": [
+        "sqlite",
+        "postgresql",
+        "mysql"
+      ]
+    },
+    "ModelSpec": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "description": "Fields by camelCase name. `id` is implicit. A field is a type (`string`, `int?`,\n`User`, `Tag[]`) or a detailed definition.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldSpec"
+          }
+        },
+        "table": {
+          "description": "Table name; defaults to the snake_case plural of the model name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner": {
+          "description": "A field relating each record to the account that created it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timestamps": {
+          "description": "Adds `createdAt` and `updatedAt`, maintained by the server.",
+          "type": "boolean"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "fields"
+      ]
+    },
+    "FieldSpec": {
+      "description": "A type (`string`, `int?`, `User`, `Tag[]`) or a detailed definition.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/FieldDetail"
+        }
+      ]
+    },
+    "FieldDetail": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "`string`, `text`, `int`, `float`, `bool`, `uuid`, `date`, `datetime`, `json`,\n`password`, an enum, a model, or a list of a model (`Tag[]`). A trailing `?` makes the\nfield optional.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enum": {
+          "description": "Allowed values of an enum declared for this field only, instead of `type`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "optional": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "unique": {
+          "type": "boolean"
+        },
+        "default": {
+          "description": "Value used when a client does not send one. `now` for `date` and `datetime` fields.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scalar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rules": {
+          "description": "Validation rules: `not_blank`, `email`, `url`, or `{ min_length: 3 }`, `{ max_length }`,\n`{ min }`, `{ max }`, `{ pattern }`, each with an optional `message`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleSpec"
+          }
+        },
+        "readonly": {
+          "description": "Returned by the API, but only set by the server.",
+          "type": "boolean"
+        },
+        "private": {
+          "description": "Neither returned nor accepted by the API; only functions use it.",
+          "type": "boolean"
+        },
+        "via": {
+          "description": "For a list of a model: the field of that model pointing back here (a has-many\nrelation). Without it, the relation is many-to-many.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Scalar": {
+      "description": "A scalar written in a file: the source of an expression (a string), or a literal number,\nboolean or `null`.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "RuleSpec": {
+      "description": "A rule name (`not_blank`, `email`, `url`) or a rule with a value.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/RuleDetail"
+        }
+      ]
+    },
+    "RuleDetail": {
+      "description": "Exactly one rule, with an optional message.",
+      "type": "object",
+      "properties": {
+        "not_blank": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "email": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "min_length": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "max_length": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "min": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "pattern": {
+          "description": "A regular expression the whole value must match.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "Returned instead of the default message.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "AuthSpec": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "description": "The account model.",
+          "type": "string"
+        },
+        "identifier": {
+          "description": "A unique string field used to sign in. Defaults to `email`.",
+          "type": "string",
+          "default": "email"
+        },
+        "password": {
+          "description": "A `password` field. Defaults to `password`.",
+          "type": "string",
+          "default": "password"
+        },
+        "session_days": {
+          "description": "Lifetime of a session. Defaults to 30.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "model"
+      ]
+    },
+    "FunctionSpec": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ParamSpec"
+          }
+        },
+        "returns": {
+          "description": "Type of the returned value. Without it, the function returns nothing.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StepSpec"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "steps"
+      ]
+    },
+    "ParamSpec": {
+      "description": "A type (`string`, `int?`) or a detailed parameter.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/ParamDetail"
+        }
+      ]
+    },
+    "ParamDetail": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "optional": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleSpec"
+          }
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ]
+    },
+    "StepSpec": {
+      "description": "One step: exactly one of `let`, `find`, `list`, `create`, `update`, `delete`, `if`, `call`,\n`fail` or `return`, with the keys that step accepts. Values are expressions.",
+      "type": "object",
+      "properties": {
+        "let": {
+          "description": "Binds names to values: `let: { total: price * quantity }`.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/Scalar"
+          }
+        },
+        "find": {
+          "description": "The first record of this model matching `where`, or null; bound with `as`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "list": {
+          "description": "The records of this model matching `where`, with `order_by` and `limit`; bound with `as`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "create": {
+          "description": "Creates a record of this model from `data`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "update": {
+          "description": "Updates the record `id` of this model with `data`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "delete": {
+          "description": "Deletes the record `id` of this model.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "if": {
+          "description": "Condition of `then` and `else`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scalar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "call": {
+          "description": "Calls a function with `args`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fail": {
+          "description": "Stops with an error: a message (status 400) or `{ status, code, message }`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FailSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "return": {
+          "description": "Returns a value, or nothing with `return: null`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scalar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "where": {
+          "description": "Equality filters: `where: { email: input }`.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/Scalar"
+          }
+        },
+        "id": {
+          "description": "Record id of `update` and `delete`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scalar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "description": "Field values of `create` and `update`.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/Scalar"
+          }
+        },
+        "args": {
+          "description": "Arguments of `call`.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/Scalar"
+          }
+        },
+        "as": {
+          "description": "Name bound to the result.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order_by": {
+          "description": "Fields to sort a `list` by; a leading `-` sorts in descending order.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OneOrMany"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limit": {
+          "description": "Maximum number of records of a `list`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scalar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "then": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/StepSpec"
+          }
+        },
+        "else": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/StepSpec"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "FailSpec": {
+      "description": "A message (status 400) or a detailed error.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/FailDetail"
+        }
+      ]
+    },
+    "FailDetail": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "description": "HTTP status, 400 to 599. Defaults to 400.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "code": {
+          "description": "snake_case code; derived from the status when absent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "message"
+      ]
+    },
+    "OneOrMany": {
+      "description": "One string or a list of strings.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "EndpointSpec": {
+      "description": "An action written as `<action> <argument>` (`list User`, `run Checkout`,\n`redirect /login`, `account login`) or a detailed endpoint.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/EndpointDetail"
+        }
+      ]
+    },
+    "EndpointDetail": {
+      "description": "Exactly one action key, and options.",
+      "type": "object",
+      "properties": {
+        "list": {
+          "description": "Lists the records of a model.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "get": {
+          "description": "Returns one record of a model.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "create": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "update": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "delete": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "run": {
+          "description": "Calls a function with the request's parameters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "redirect": {
+          "description": "Redirects (302) to this location.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "account": {
+          "description": "`register`, `login`, `logout` or `me`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "params": {
+          "description": "Types of path parameters. Undeclared parameters are `uuid` when named `id` or ending\nin `Id`, `string` otherwise.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "query": {
+          "description": "Optional query parameters. On a `list`, a parameter named after a field filters by it.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ParamSpec"
+          }
+        },
+        "auth": {
+          "description": "Requires an authenticated account.",
+          "type": "boolean"
+        },
+        "policy": {
+          "description": "Policy applied to a CRUD action.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "Status of a successful `run`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ResourceSpec": {
+      "description": "CRUD endpoints for one model.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Collection path; defaults to `/api/<kebab-case plural>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "only": {
+          "description": "Actions to expose, among `list`, `get`, `create`, `update` and `delete`. Defaults to all.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "auth": {
+          "description": "`true` for every action, or the actions that require authentication.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoolOrList"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filters": {
+          "description": "Fields the list endpoint can be filtered by, as query parameters.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "BoolOrList": {
+      "description": "`true`, `false`, or a list of names the setting applies to.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "PolicySpec": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PolicyRuleSpec"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "rules"
+      ]
+    },
+    "PolicyRuleSpec": {
+      "type": "object",
+      "properties": {
+        "allow": {
+          "description": "`read`, `create`, `update`, `delete`, or a list of them.",
+          "$ref": "#/$defs/OneOrMany"
+        },
+        "when": {
+          "description": "Condition, an expression over `user` and `resource`; `owner` is short for\n`resource.<owner field> == user.id`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scalar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "allow"
+      ]
+    },
+    "ViewSpec": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "URL path; defaults to `/<kebab-case name>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root": {
+          "$ref": "#/$defs/ComponentSpec"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "root"
+      ]
+    },
+    "ComponentSpec": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endpoint": {
+          "description": "`METHOD /path` of an endpoint.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ComponentSpec"
+          }
+        },
+        "props": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ]
+    }
+  }
+}

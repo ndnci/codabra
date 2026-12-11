@@ -33,25 +33,34 @@ renderer receives that same operation.
 The pipeline rejects absolute paths, `..` escapes and duplicate output paths
 before any renderer output is written.
 
-## Why the core is not Rust
+## The Rust core
 
-A Rust rewrite is not justified now. Generation is dominated by JSON/file I/O
-and template emission, not CPU work. TypeScript also shares types directly with
-the Node CLI, Commander, VitePress and the existing provider ecosystem. A Rust
-rewrite would add an FFI or subprocess boundary without removing the need for
-per-target renderers.
+Codabra 0.3 moves the core to Rust, in `crates/`, for three reasons that the
+TypeScript core could not meet:
 
-Rust becomes worth reconsidering if measurements show one of these needs:
+- **No Node.js requirement.** Generating a Go or PHP backend should not require
+  installing Node. The CLI becomes one native binary, distributed through npm,
+  GitHub Releases and a container image.
+- **A typed logic language.** Function conditions were raw JavaScript copied
+  into every target, which only worked for JavaScript targets. Expressions are
+  now parsed and typed once, then rendered by each target.
+- **One behaviour everywhere.** The canonical model documents the HTTP semantics
+  (status codes, error bodies, validation, sessions) that every target must
+  implement, and a shared conformance suite will check them.
 
-- very large configs make validation or planning CPU-bound;
-- a single dependency-free native binary becomes a distribution requirement;
-- untrusted third-party generators need process or WASM sandboxing;
-- incremental generation needs parallel parsing at a scale Node cannot meet.
+| Crate              | Role                                                               |
+| ------------------ | ------------------------------------------------------------------ |
+| `codabra-ir`       | The canonical application model and its semantics                  |
+| `codabra-config`   | Reading `codabra.yml` and the specification files; JSON Schemas    |
+| `codabra-compiler` | Name resolution, type checking and implicit behaviour; diagnostics |
+| `codabra-migrate`  | Conversion of Codabra 0.2 projects                                 |
+| `codabra-cli`      | The `codabra` command                                              |
 
-Until a benchmark demonstrates that threshold, the clean boundary is more
-valuable than changing implementation language. A future Rust planner could
-implement the same canonical-model contract without changing configs or
-renderers.
+Targets will be data, not code: a target pack per language or framework, made of
+pinned versions, type and operator tables and templates. Keeping packs on the
+latest stable versions is then a matter of updating data and running the
+conformance suite. The TypeScript packages remain the published CLI until the
+Rust targets replace them.
 
 ## Adding a target
 

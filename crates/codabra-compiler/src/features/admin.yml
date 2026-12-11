@@ -1,0 +1,25 @@
+# Account roles and an administration API. Requires the auth feature.
+enums:
+  AccountRole: [member, admin]
+
+models:
+  Account:
+    fields:
+      role:
+        type: AccountRole
+        default: member
+        readonly: true
+
+policies:
+  AdminOnly:
+    model: Account
+    rules:
+      - allow: [read, update, delete]
+        when: user.role == 'admin'
+
+resources:
+  Account:
+    path: /api/admin/accounts
+    only: [list, get, delete]
+    auth: true
+    policy: AdminOnly

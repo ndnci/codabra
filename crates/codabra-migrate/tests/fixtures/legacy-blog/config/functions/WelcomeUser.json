@@ -1,0 +1,22 @@
+{
+  "name": "WelcomeUser",
+  "params": {
+    "email": "string"
+  },
+  "steps": [
+    {
+      "type": "condition",
+      "condition": "$email !== ''",
+      "then": [
+        {
+          "type": "create",
+          "model": "Article",
+          "data": {
+            "title": "Welcome",
+            "published": false
+          }
+        }
+      ]
+    }
+  ]
+}
