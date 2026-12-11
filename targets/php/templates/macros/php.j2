@@ -1,0 +1,199 @@
+{# Helpers shared by the PHP templates. Callers trim the results. #}
+
+{# The PHPDoc type of a value: lists with their items. #}
+{% macro doc(t) %}
+{% if t.name == "list" %}{{ "?" if t.optional }}list<{{ doc(t.item) | trim }}>{% else %}{{ t | type("php") }}{% endif %}
+{% endmacro %}
+
+{# Reads a column of a row. #}
+{% macro scan(field) %}
+{% set kinds = {"int": "int", "float": "float", "bool": "bool"} %}
+{% set kind = kinds[field.type.name] or "str" %}
+{% if field.type.optional %}Rt\opt_{{ kind }}($row, {{ field.column | squote }}){% else %}Rt\{{ kind }}_col($row, {{ field.column | squote }}){% endif %}
+{% endmacro %}
+
+{# The value of a field as it is stored. #}
+{% macro stored_field(field) %}
+{% if field.type.name == "bool" %}Rt\sql_bool($record->{{ field.name }}){% else %}$record->{{ field.name }}{% endif %}
+{% endmacro %}
+
+{# The initial value of a property: its default, or the zero value of its type (now() defaults
+   are set by the constructor). #}
+{% macro initial(field) %}
+{% set d = field.default %}
+{% if not d or d.kind == "now" %}{{ field.type | type("php_zero") }}
+{% elif d.kind == "string" %}{{ d.value | squote }}
+{% elif d.kind == "bool" %}{{ "true" if d.value else "false" }}
+{% elif (field.type | nonnull).name == "float" and "." not in (d.value | string) %}{{ d.value }}.0
+{% else %}{{ d.value }}
+{% endif %}
+{% endmacro %}
+
+{# A validation rule. #}
+{% macro rule(rule) %}
+{% set message = rule.message | squote %}
+{% if rule.rule == "not_blank" %}Rt\not_blank({{ message }})
+{% elif rule.rule == "email" %}Rt\is_email({{ message }})
+{% elif rule.rule == "url" %}Rt\is_url({{ message }})
+{% elif rule.rule == "min_length" %}Rt\min_length({{ rule.value }}, {{ message }})
+{% elif rule.rule == "max_length" %}Rt\max_length({{ rule.value }}, {{ message }})
+{% elif rule.rule == "pattern" %}Rt\pattern({{ rule.value | squote }}, {{ message }})
+{% elif rule.rule in ["min", "max"] %}Rt\{{ rule.rule }}_value({{ rule.value }}, {{ message }})
+{% endif %}
+{% endmacro %}
+
+{# Runs an event handler on $record. #}
+{% macro event(function) %}
+Rt\emit($c, static fn () => Functions::{{ function }}($c, $record));
+{% endmacro %}
+
+{# Reads a body field. #}
+{% macro read(p) %}
+{% set t = p.type.name %}
+{% if t in ["string", "text", "password"] %}$req->body->string($f, {{ p.name | squote }})
+{% elif t == "enum" %}$req->body->enum($f, {{ p.name | squote }}, Enums::{{ p.type.enum | snake | upper }})
+{% else %}$req->body->{{ {"int": "int", "float": "float", "bool": "bool", "uuid": "uuid", "date": "date", "datetime": "dateTime"}[t] }}($f, {{ p.name | squote }})
+{% endif %}
+{% endmacro %}
+
+{# The parser of a query or path parameter. #}
+{% macro parse(t) %}
+{% if t.name in ["string", "text"] %}Rt\parse_text(...)
+{% elif t.name == "enum" %}Rt\parse_enum(Enums::{{ t.enum | snake | upper }})
+{% else %}Rt\parse_{{ {"int": "int", "float": "float", "bool": "bool", "uuid": "uuid", "date": "date", "datetime": "date_time"}[t.name] }}(...)
+{% endif %}
+{% endmacro %}
+
+{# The message of an invalid query parameter, then its parser. #}
+{% macro parser(t) %}
+{% set kinds = {"string": "STRING", "text": "STRING", "enum": "ENUM", "int": "INT", "float": "FLOAT", "bool": "BOOL", "uuid": "UUID", "date": "DATE", "datetime": "DATE_TIME"} %}
+Rt\Messages::MESSAGE_{{ kinds[t.name] }}, {{ parse(t) | trim }}
+{% endmacro %}
+
+{# Reads the path parameters; an invalid one answers 404. #}
+{% macro path_params(e) %}
+{% for p in e.params %}
+${{ p.local }} = Rt\path($req, {{ p.name | squote }}, {{ parse(p.type) | trim }});
+{% endfor %}
+{% endmacro %}
+
+{# Reads the body fields of a create or update into $record. #}
+{% macro body_fields(e, update) %}
+{% for p in e.body %}
+{% if p.references %}
+${{ p.local }} = $req->body->reference($f, {{ p.name | squote }}, static fn (string $id): bool => {{ p.references }}::exists($c, $id));
+{% else %}
+${{ p.local }} = {{ read(p) | trim }};
+{% endif %}
+{% if p.required %}
+Rt\required($f, {{ p.name | squote }}, ${{ p.local }});
+{% elif not p.nullable %}
+Rt\not_null($f, {{ p.name | squote }}, ${{ p.local }});
+{% endif %}
+{% if p.nullable %}
+if (${{ p.local }}->set && !$f->has({{ p.name | squote }})) {
+    $record->{{ p.name }} = ${{ p.local }}->orNull();
+{% else %}
+if (${{ p.local }}->valid) {
+    $record->{{ p.name }} = ${{ p.local }}->value;
+{% endif %}
+{% if update %}
+    $names[] = {{ p.name | squote }};
+{% endif %}
+}
+{% endfor %}
+{% endmacro %}
+
+{# Denies the request unless the endpoint's policy allows the action. #}
+{% macro allow(e, action, resource) %}
+{% if e.policy %}
+if (!Policies::allow{{ e.policy }}($c, {{ action | squote }}, {{ resource }})) {
+    throw Rt\Messages::forbidden();
+}
+{% endif %}
+{% endmacro %}
+
+{# Loads the record of the id path parameter; a missing one answers 404. #}
+{% macro load(e) %}
+$record = self::get($c, ${{ (e.params | selectattr("name", "eq", e.action.id_param) | first).local }});
+if ($record === null) {
+    throw Rt\Messages::notFound();
+}
+{% endmacro %}
+
+{# The handler of a list, get, create, update or delete endpoint, a method of the model. #}
+{% macro handler(e, model) %}
+/**
+ * Serves {{ e.key }}.
+ *
+ * @return array{0: int, 1?: mixed}
+ */
+public static function handle{{ e.name | pascal }}(Ctx $c, Rt\Request $req): array
+{
+{% if e.params %}
+{{ path_params(e) | trim("\n") | prefix_lines("    ") }}
+{% endif %}
+{% if e.action.kind == "list" %}
+    $f = new Rt\Fields();
+{% for p in e.query %}
+    ${{ p.local }} = Rt\query($req, $f, {{ p.name | squote }}, {{ parser(p.type) | trim }});
+{% endfor %}
+    $f->check();
+    $where = new Rt\Where();
+{% for name in e.action.filters %}
+{% set field = model.fields | selectattr("name", "eq", name) | first %}
+{% set param = e.params | selectattr("name", "eq", name) | first %}
+{% if param %}
+    $where->add('{{ field.column }} = ?', ${{ param.local }});
+{% else %}
+{% set q = e.query | selectattr("name", "eq", name) | first %}
+    if (${{ q.local }}->valid) {
+        $where->add('{{ field.column }} = ?', {% if q.type.name == "bool" %}Rt\sql_bool(${{ q.local }}->value){% else %}${{ q.local }}->value{% endif %});
+    }
+{% endif %}
+{% endfor %}
+    $records = self::select($c, $where->sql() . ' ORDER BY rowid', ...$where->args);
+{% if e.policy %}
+    return [{{ e.status }}, array_values(array_filter($records, static fn (self $record): bool => Policies::allow{{ e.policy }}($c, 'read', $record)))];
+{% else %}
+    return [{{ e.status }}, $records];
+{% endif %}
+{% elif e.action.kind == "get" %}
+{{ load(e) | trim("\n") | prefix_lines("    ") }}
+{{ allow(e, "read", "$record") | trim("\n") | prefix_lines("    ") }}
+    return [{{ e.status }}, $record];
+{% elif e.action.kind == "create" %}
+{{ allow(e, "create", "null") | trim("\n") | prefix_lines("    ") }}
+{% if model.owner %}
+    if ($c->user === null) {
+        throw Rt\Messages::unauthorized();
+    }
+{% endif %}
+    $f = new Rt\Fields();
+    $req->body->unknown($f{% for p in e.body %}, {{ p.name | squote }}{% endfor %});
+    $record = new self();
+{{ body_fields(e, false) | trim("\n") | prefix_lines("    ") }}
+{% if model.owner %}
+    $record->{{ model.owner }} = $c->user->id;
+{% endif %}
+    self::check($f, $record, [{% for p in e.body %}{{ p.name | squote }}{{ ", " if not loop.last }}{% endfor %}]);
+    $f->check();
+    return [{{ e.status }}, self::insert($c, $record)];
+{% elif e.action.kind == "update" %}
+{{ load(e) | trim("\n") | prefix_lines("    ") }}
+{{ allow(e, "update", "$record") | trim("\n") | prefix_lines("    ") }}
+    $f = new Rt\Fields();
+    $req->body->unknown($f{% for p in e.body %}, {{ p.name | squote }}{% endfor %});
+    $names = [];
+{{ body_fields(e, true) | trim("\n") | prefix_lines("    ") }}
+    self::check($f, $record, $names);
+    $f->check();
+    return [{{ e.status }}, self::save($c, $record, $names)];
+{% elif e.action.kind == "delete" %}
+{{ load(e) | trim("\n") | prefix_lines("    ") }}
+{{ allow(e, "delete", "$record") | trim("\n") | prefix_lines("    ") }}
+    self::remove($c, $record);
+    return [{{ e.status }}];
+{% endif %}
+}
+{% endmacro %}

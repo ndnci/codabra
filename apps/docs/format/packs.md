@@ -89,10 +89,10 @@ column names, the endpoints' parameters in order and the type of every
 expression.
 
 Filters: `pascal`, `camel`, `snake`, `kebab`, `plural`, `local` (a variable name
-that avoids reserved words), `quote` (a string literal), `pad(width)`,
-`prefix_lines(prefix)`, `type(table)` (spells a type with a type table) and
-`nonnull` (the type without its `?`). Functions: `type_message(type)` and
-`code_for_status(status)`.
+that avoids reserved words), `quote` (a double-quoted string literal), `squote`
+(a single-quoted one, as PHP writes it), `pad(width)`, `prefix_lines(prefix)`,
+`type(table)` (spells a type with a type table) and `nonnull` (the type without
+its `?`). Functions: `type_message(type)` and `code_for_status(status)`.
 
 Output is tidied: trailing spaces and leading blank lines are removed, runs of
 blank lines collapse into one (`[output] collapse_blank_lines = false` keeps

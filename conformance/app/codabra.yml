@@ -9,3 +9,9 @@ targets:
   go:
     output: build/go
     port: 8080
+  node:
+    output: build/node
+    port: 8080
+  php:
+    output: build/php
+    port: 8080

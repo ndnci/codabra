@@ -1,0 +1,217 @@
+{# Helpers shared by the TypeScript templates. Callers trim the results. #}
+
+{# The module of a model, imported from a sibling module. #}
+{% macro module(name) %}
+./{{ name | kebab }}.ts
+{% endmacro %}
+
+{# The imports of an application module: the other model classes, the functions, the policies
+   and the enumerations it may use. #}
+{% macro imports(app, current) %}
+import type { Ctx } from "./app.ts";
+import * as rt from "../rt/index.ts";
+{% for model in app.models if model.name != current %}
+import { {{ model.name }} } from "{{ module(model.name) | trim }}";
+{% endfor %}
+{% if app.enums %}
+import { {% for enum in app.enums %}{{ enum.name }}Values, type {{ enum.name }}{{ ", " if not loop.last }}{% endfor %} } from "./enums.ts";
+{% endif %}
+{% if current != "functions" and app.functions %}
+import { {% for fn in app.functions %}{{ fn.name }}{{ ", " if not loop.last }}{% endfor %} } from "./functions.ts";
+{% endif %}
+{% if current != "policies" and app.policies %}
+import { {% for policy in app.policies %}allow{{ policy.name }}{{ ", " if not loop.last }}{% endfor %} } from "./policies.ts";
+{% endif %}
+{% endmacro %}
+
+{# Reads a column of a row. #}
+{% macro scan(field) %}
+{% set t = field.type.name %}
+{% set opt = field.type.optional %}
+{% if t in ["int", "float"] %}rt.{{ "optNum" if opt else "num" }}(row, {{ field.column | quote }})
+{% elif t == "bool" %}rt.{{ "optBool" if opt else "bool" }}(row, {{ field.column | quote }})
+{% elif t == "enum" %}rt.{{ "optStr" if opt else "str" }}(row, {{ field.column | quote }}) as {{ field.type | type("ts") }}
+{% else %}rt.{{ "optStr" if opt else "str" }}(row, {{ field.column | quote }})
+{% endif %}
+{% endmacro %}
+
+{# The value of a field as it is stored. #}
+{% macro stored_field(field) %}
+{% if field.type.name == "bool" %}rt.sqlBool(record.{{ field.name }}){% else %}record.{{ field.name }}{% endif %}
+{% endmacro %}
+
+{# The initial value of a field: its default, or the zero value of its type. #}
+{% macro initial(field) %}
+{% set d = field.default %}
+{% if not d %}{{ field.type | type("ts_zero") }}
+{% elif d.kind == "now" %}{{ "rt.now()" if (field.type | nonnull).name == "datetime" else "rt.today()" }}
+{% elif d.kind == "string" %}{{ d.value | quote }}
+{% elif d.kind == "bool" %}{{ "true" if d.value else "false" }}
+{% else %}{{ d.value }}
+{% endif %}
+{% endmacro %}
+
+{# A validation rule. #}
+{% macro rule(rule) %}
+{% set message = rule.message | quote %}
+{% if rule.rule == "not_blank" %}rt.notBlank({{ message }})
+{% elif rule.rule == "email" %}rt.isEmail({{ message }})
+{% elif rule.rule == "url" %}rt.isURL({{ message }})
+{% elif rule.rule == "min_length" %}rt.minLength({{ rule.value }}, {{ message }})
+{% elif rule.rule == "max_length" %}rt.maxLength({{ rule.value }}, {{ message }})
+{% elif rule.rule == "pattern" %}rt.pattern({{ rule.value | quote }}, {{ message }})
+{% elif rule.rule in ["min", "max"] %}rt.{{ rule.rule }}({{ rule.value }}, {{ message }})
+{% endif %}
+{% endmacro %}
+
+{# Runs an event handler on record. #}
+{% macro event(function) %}
+rt.emit(c, () => {{ function }}(c, record));
+{% endmacro %}
+
+{# Reads a body field. #}
+{% macro read(p) %}
+{% set t = p.type.name %}
+{% if t in ["string", "text", "password"] %}req.body.string(f, {{ p.name | quote }})
+{% elif t == "enum" %}req.body.enum(f, {{ p.name | quote }}, {{ p.type.enum }}Values)
+{% else %}req.body.{{ {"int": "int", "float": "float", "bool": "bool", "uuid": "uuid", "date": "date", "datetime": "dateTime"}[t] }}(f, {{ p.name | quote }})
+{% endif %}
+{% endmacro %}
+
+{# The parser of a query or path parameter. #}
+{% macro parse(t) %}
+{% if t.name in ["string", "text"] %}rt.parseText
+{% elif t.name == "enum" %}rt.parseEnum({{ t.enum }}Values)
+{% else %}rt.parse{{ {"int": "Int", "float": "Float", "bool": "Bool", "uuid": "UUID", "date": "Date", "datetime": "DateTime"}[t.name] }}
+{% endif %}
+{% endmacro %}
+
+{# The message of an invalid query parameter, then its parser. #}
+{% macro parser(t) %}
+{% set kinds = {"string": "String", "text": "String", "enum": "Enum", "int": "Int", "float": "Float", "bool": "Bool", "uuid": "UUID", "date": "Date", "datetime": "DateTime"} %}
+rt.message{{ kinds[t.name] }}, {{ parse(t) | trim }}
+{% endmacro %}
+
+{# Reads the path parameters; an invalid one answers 404. #}
+{% macro path_params(e) %}
+{% for p in e.params %}
+const {{ p.local }} = rt.path(req, {{ p.name | quote }}, {{ parse(p.type) | trim }});
+{% endfor %}
+{% endmacro %}
+
+{# Reads the body fields of a create or update into record. #}
+{% macro body_fields(e, update) %}
+{% for p in e.body %}
+{% if p.references %}
+const {{ p.local }} = req.body.reference(f, {{ p.name | quote }}, (id) => {{ p.references }}.exists(c, id));
+{% else %}
+const {{ p.local }} = {{ read(p) | trim }};
+{% endif %}
+{% if p.required %}
+rt.required(f, {{ p.name | quote }}, {{ p.local }});
+{% elif not p.nullable %}
+rt.notNull(f, {{ p.name | quote }}, {{ p.local }});
+{% endif %}
+{% if p.nullable %}
+if ({{ p.local }}.set && !f.has({{ p.name | quote }})) {
+  record.{{ p.name }} = rt.orNull({{ p.local }});
+{% else %}
+if ({{ p.local }}.valid) {
+  record.{{ p.name }} = {{ p.local }}.value;
+{% endif %}
+{% if update %}
+  names.push({{ p.name | quote }});
+{% endif %}
+}
+{% endfor %}
+{% endmacro %}
+
+{# Denies the request unless the endpoint's policy allows the action. #}
+{% macro allow(e, action, resource) %}
+{% if e.policy %}
+if (!allow{{ e.policy }}(c, {{ action | quote }}, {{ resource }})) {
+  throw rt.forbidden();
+}
+{% endif %}
+{% endmacro %}
+
+{# Loads the record of the id path parameter; a missing one answers 404. #}
+{% macro load(e, M) %}
+const record = {{ M }}.get(c, {{ (e.params | selectattr("name", "eq", e.action.id_param) | first).local }});
+if (record === null) {
+  throw rt.notFound();
+}
+{% endmacro %}
+
+{# The handler of a list, get, create, update or delete endpoint. #}
+{% macro handler(e, model) %}
+{% set M = model.name %}
+/** Serves {{ e.key }}. */
+export function handle{{ e.name | pascal }}(c: Ctx, req: rt.Request): [number, unknown] {
+{% if e.params %}
+{{ path_params(e) | trim("\n") | prefix_lines("  ") }}
+{% endif %}
+{% if e.action.kind == "list" %}
+  const f = new rt.Fields();
+{% for p in e.query %}
+  const {{ p.local }} = rt.query(req, f, {{ p.name | quote }}, {{ parser(p.type) | trim }});
+{% endfor %}
+  f.check();
+  const where = new rt.Where();
+{% for name in e.action.filters %}
+{% set field = model.fields | selectattr("name", "eq", name) | first %}
+{% set param = e.params | selectattr("name", "eq", name) | first %}
+{% if param %}
+  where.add("{{ field.column }} = ?", {{ param.local }});
+{% else %}
+{% set q = e.query | selectattr("name", "eq", name) | first %}
+  if ({{ q.local }}.valid) {
+    where.add("{{ field.column }} = ?", {% if q.type.name == "bool" %}rt.sqlBool({{ q.local }}.value){% else %}{{ q.local }}.value{% endif %});
+  }
+{% endif %}
+{% endfor %}
+  const records = {{ M }}.select(c, `${where.sql} ORDER BY rowid`, ...where.args);
+{% if e.policy %}
+  return [{{ e.status }}, records.filter((record) => allow{{ e.policy }}(c, "read", record))];
+{% else %}
+  return [{{ e.status }}, records];
+{% endif %}
+{% elif e.action.kind == "get" %}
+{{ load(e, M) | trim("\n") | prefix_lines("  ") }}
+{{ allow(e, "read", "record") | trim("\n") | prefix_lines("  ") }}
+  return [{{ e.status }}, record];
+{% elif e.action.kind == "create" %}
+{{ allow(e, "create", "null") | trim("\n") | prefix_lines("  ") }}
+{% if model.owner %}
+  if (c.user === null) {
+    throw rt.unauthorized();
+  }
+{% endif %}
+  const f = new rt.Fields();
+  req.body.unknown(f{% for p in e.body %}, {{ p.name | quote }}{% endfor %});
+  const record = new {{ M }}();
+{{ body_fields(e, false) | trim("\n") | prefix_lines("  ") }}
+{% if model.owner %}
+  record.{{ model.owner }} = c.user.id;
+{% endif %}
+  {{ M }}.check(f, record, [{% for p in e.body %}{{ p.name | quote }}{{ ", " if not loop.last }}{% endfor %}]);
+  f.check();
+  return [{{ e.status }}, {{ M }}.insert(c, record)];
+{% elif e.action.kind == "update" %}
+{{ load(e, M) | trim("\n") | prefix_lines("  ") }}
+{{ allow(e, "update", "record") | trim("\n") | prefix_lines("  ") }}
+  const f = new rt.Fields();
+  req.body.unknown(f{% for p in e.body %}, {{ p.name | quote }}{% endfor %});
+  const names: string[] = [];
+{{ body_fields(e, true) | trim("\n") | prefix_lines("  ") }}
+  {{ M }}.check(f, record, names);
+  f.check();
+  return [{{ e.status }}, {{ M }}.save(c, record, names)];
+{% elif e.action.kind == "delete" %}
+{{ load(e, M) | trim("\n") | prefix_lines("  ") }}
+{{ allow(e, "delete", "record") | trim("\n") | prefix_lines("  ") }}
+  {{ M }}.remove(c, record);
+  return [{{ e.status }}, undefined];
+{% endif %}
+}
+{% endmacro %}

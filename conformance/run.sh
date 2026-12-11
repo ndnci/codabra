@@ -33,7 +33,8 @@ cp -R "$here/app/." "$work/"
 check="$("$codabra" --dir "$work" targets --format json | jq -c --arg pack "$target" '.[] | select(.pack.name == $pack) | .check // empty')"
 if [[ -n "$check" ]]; then
   echo "checking the generated code with $(jq -r .image <<<"$check")"
-  docker run --rm --volume "$work/build/$target:/src" --workdir /src "$(jq -r .image <<<"$check")" sh -c "$(jq -r .command <<<"$check")"
+  docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$work/build/$target:/src" --workdir /src \
+    --entrypoint sh "$(jq -r .image <<<"$check")" -c "$(jq -r .command <<<"$check")"
 fi
 
 docker build --quiet --tag "$name" "$work/build/$target" >/dev/null

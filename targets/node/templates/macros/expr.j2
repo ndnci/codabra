@@ -1,0 +1,89 @@
+{#
+  TypeScript expressions. Every macro returns code with surrounding white space: callers trim it.
+
+  Representation: a scalar is its TypeScript type, an optional value `T | null`, a record an
+  instance of its model class, a list an array. A datetime is its text (UTC, milliseconds, Z),
+  which compares in time order. Integer division truncates, as in every target.
+#}
+
+{# Precedence of the operators rendered infix; 15 for member access. #}
+{% set prec = {"coalesce": 3, "or": 3, "and": 4, "eq": 8, "ne": 8, "lt": 9, "le": 9, "gt": 9, "ge": 9, "add": 11, "sub": 11, "mul": 12, "div": 12, "rem": 12, "unary": 14, "member": 15} %}
+{% set symbols = {"coalesce": "??", "or": "||", "and": "&&", "eq": "===", "ne": "!==", "lt": "<", "le": "<=", "gt": ">", "ge": ">=", "add": "+", "sub": "-", "mul": "*", "div": "/", "rem": "%"} %}
+
+{# Whether a binary expression compares two records (by id). #}
+{% macro records(e) %}
+{% if e.op in ["eq", "ne"] and e.left.type.name == "model" and e.right.type.name == "model" and not (e.left.kind == "literal" or e.right.kind == "literal") %}1{% endif %}
+{% endmacro %}
+
+{# Whether e renders as an infix operation. #}
+{% macro infix(e) %}
+{% if e.kind == "binary" and e.op != "in" and not (records(e) | trim) and not (e.op in ["div", "rem"] and e.type.name == "int") %}1{% endif %}
+{% endmacro %}
+
+{# Whether the operand e of the operator `outer` needs parentheses. ?? never mixes with && and ||
+   without them. #}
+{% macro parens(e, outer, right) %}
+{% if infix(e) | trim %}
+{% set own = prec[e.op] %}
+{% set limit = prec[outer] %}
+{% if own < limit or (right and own == limit) or (outer == "coalesce" and e.op in ["and", "or"]) or (outer in ["and", "or"] and e.op == "coalesce") %}1{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% macro operand(e, outer, right=false) %}
+{% if parens(e, outer, right) | trim %}({{ expr(e) | trim }}){% else %}{{ expr(e) | trim }}{% endif %}
+{% endmacro %}
+
+{% macro expr(e) %}
+{% if e.kind == "literal" %}
+{% if e.literal == "null" %}null{% elif e.literal == "string" %}{{ e.value | quote }}{% elif e.literal == "bool" %}{{ "true" if e.value else "false" }}{% else %}{{ e.value }}{% endif %}
+{% elif e.kind == "var" %}
+{{ "c.user" if e.binding == "user" else e.local }}
+{% elif e.kind == "member" %}
+{% if e.object.type.optional %}
+({{ operand(e.object, "member") | trim }}?.{{ e.field }} ?? null)
+{% else %}
+{{ operand(e.object, "member") | trim }}.{{ e.field }}
+{% endif %}
+{% elif e.kind == "unary" %}
+{% set o = e.operand %}
+{% set nested = o.kind == "unary" or (o.kind == "literal" and o.literal in ["int", "float"] and o.value < 0) %}
+{{ "!" if e.op == "not" else "-" }}{% if nested and e.op != "not" %}({{ expr(o) | trim }}){% else %}{{ operand(o, "unary") | trim }}{% endif %}
+{% elif e.kind == "binary" %}
+{{ binary(e) }}
+{% elif e.kind == "call" %}
+{{ call(e) }}
+{% elif e.kind == "list" %}
+[{% for item in e.items %}{{ expr(item) | trim }}{{ ", " if not loop.last }}{% endfor %}]
+{% endif %}
+{% endmacro %}
+
+{% macro binary(e) %}
+{% if infix(e) | trim %}
+{{ operand(e.left, e.op) | trim }} {{ symbols[e.op] }} {{ operand(e.right, e.op, true) | trim }}
+{% elif records(e) | trim %}
+{{ "!" if e.op == "ne" }}rt.sameRecord({{ expr(e.left) | trim }}, {{ expr(e.right) | trim }})
+{% elif e.op == "div" %}
+rt.idiv({{ expr(e.left) | trim }}, {{ expr(e.right) | trim }})
+{% elif e.op == "rem" %}
+rt.irem({{ expr(e.left) | trim }}, {{ expr(e.right) | trim }})
+{% elif e.op == "in" %}
+rt.isIn({{ expr(e.left) | trim }}, {{ expr(e.right) | trim }})
+{% endif %}
+{% endmacro %}
+
+{% macro call(e) %}
+{% set a = e.args %}
+{% if e.function == "len" %}
+rt.{{ "count" if a[0].type.name == "list" else "len" }}({{ expr(a[0]) | trim }})
+{% elif e.function in ["min", "max"] %}
+Math.{{ e.function }}({{ expr(a[0]) | trim }}, {{ expr(a[1]) | trim }})
+{% else %}
+rt.{{ e.function | camel }}({% for arg in a %}{{ expr(arg) | trim }}{{ ", " if not loop.last }}{% endfor %})
+{% endif %}
+{% endmacro %}
+
+{# A value as it is stored: booleans as 0 or 1. #}
+{% macro stored(e, t) %}
+{% if t.name == "bool" %}rt.sqlBool({{ expr(e) | trim }}){% else %}{{ expr(e) | trim }}{% endif %}
+{% endmacro %}

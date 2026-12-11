@@ -100,7 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [go]
+        target: [go, node, php]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
