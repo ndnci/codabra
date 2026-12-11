@@ -74,5 +74,5 @@
     "valeur",
     "vérifier"
   ],
-  "ignorePaths": ["pnpm-lock.yaml", "**/CHANGELOG.md"]
+  "ignorePaths": ["cspell.json", "pnpm-lock.yaml", "**/CHANGELOG.md"]
 }
