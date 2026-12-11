@@ -25,6 +25,7 @@ insta
 intdiv
 irem
 ldflags
+mbstring
 minijinja
 modeline
 modernc
