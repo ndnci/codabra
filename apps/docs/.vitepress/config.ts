@@ -5,7 +5,7 @@ const cliVersion = getCliVersion();
 
 export default defineConfig({
   title: 'Codabra',
-  description: 'Configuration-driven application generator',
+  description: 'Describe an application once, in YAML, and generate it in the language you choose',
   lang: 'en-US',
   base: '/codabra/',
 
@@ -13,7 +13,14 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/png', href: '/logo.png' }],
     ['meta', { name: 'og:type', content: 'website' }],
     ['meta', { name: 'og:title', content: 'Codabra' }],
-    ['meta', { name: 'og:description', content: 'Configuration-driven application generator' }],
+    [
+      'meta',
+      {
+        name: 'og:description',
+        content:
+          'Describe an application once, in YAML, and generate it in the language you choose',
+      },
+    ],
     ['meta', { name: 'og:image', content: 'https://ndnci.github.io/codabra/logo.png' }],
   ],
 
@@ -23,16 +30,13 @@ export default defineConfig({
 
     nav: [
       { text: 'Guide', link: '/getting-started/introduction' },
-      { text: 'Config', link: '/config/overview' },
+      { text: 'Specification', link: '/format/overview' },
       { text: 'CLI', link: '/cli/commands' },
       {
         text: `v${cliVersion}`,
         items: [
           { text: 'Changelog', link: 'https://github.com/ndnci/codabra/releases' },
-          {
-            text: 'Contributing',
-            link: 'https://github.com/ndnci/codabra/blob/main/CONTRIBUTING.md',
-          },
+          { text: 'Contributing', link: '/contributing/overview' },
         ],
       },
     ],
@@ -47,24 +51,10 @@ export default defineConfig({
         ],
       },
       {
-        text: 'Config System',
-        items: [
-          { text: 'Overview', link: '/config/overview' },
-          { text: 'Models', link: '/config/models' },
-          { text: 'Routes', link: '/config/routes' },
-          { text: 'Views', link: '/config/views' },
-          { text: 'Functions', link: '/config/functions' },
-          { text: 'Events', link: '/config/events' },
-          { text: 'Voters', link: '/config/voters' },
-          { text: 'Reusable Features', link: '/config/features' },
-        ],
-      },
-      {
-        text: 'Format 1 (preview)',
+        text: 'Specification',
         items: [
           { text: 'Overview', link: '/format/overview' },
           { text: 'Reference', link: '/format/reference' },
-          { text: 'Commands', link: '/format/commands' },
           { text: 'Generating', link: '/format/generate' },
           { text: 'Target packs', link: '/format/packs' },
           { text: 'Capabilities', link: '/format/capabilities' },
@@ -76,27 +66,12 @@ export default defineConfig({
         items: [{ text: 'Commands', link: '/cli/commands' }],
       },
       {
-        text: 'Providers',
-        items: [
-          { text: 'Overview', link: '/providers/overview' },
-          { text: 'Next.js', link: '/providers/nextjs' },
-        ],
-      },
-      {
-        text: 'Architecture',
-        items: [{ text: 'Generation Pipeline', link: '/architecture/generation-pipeline' }],
-      },
-      {
         text: 'Deployment',
         items: [{ text: 'Docker', link: '/deployment/docker' }],
       },
       {
         text: 'Contributing',
-        items: [
-          { text: 'Overview', link: '/contributing/overview' },
-          { text: 'Add an ORM', link: '/contributing/add-orm' },
-          { text: 'Add a Database', link: '/contributing/add-database' },
-        ],
+        items: [{ text: 'Overview', link: '/contributing/overview' }],
       },
     ],
 

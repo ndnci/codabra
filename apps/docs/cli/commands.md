@@ -1,253 +1,79 @@
-# CLI Commands
+# Commands
 
-The `codabra` CLI is the main entry point for generating and running your app.
+Every command works on the project of the current directory: the nearest
+directory, from there upwards, that contains a `codabra.yml`. `--dir <DIR>`
+names another one.
 
-## `codabra generate`
+| Command                     | Description                                                        |
+| --------------------------- | ------------------------------------------------------------------ |
+| `codabra create <DIR>`      | Starts a new project in `DIR`, then generates it                   |
+| `codabra add-target <PACK>` | Adds a target to `codabra.yml`, then generates it                  |
+| `codabra validate`          | Checks the project and reports every problem                       |
+| `codabra generate`          | Generates every target (see [Generating](/format/generate))        |
+| `codabra dev`               | Generates a target, installs its dependencies and starts it        |
+| `codabra build`             | Generates a target and builds its Docker image                     |
+| `codabra targets`           | Lists the target packs                                             |
+| `codabra inspect`           | Prints the compiled application model, as JSON                     |
+| `codabra migrate`           | Converts a Codabra 0.2 project (see [Migrating](/format/migrate))  |
+| `codabra schema --out DIR`  | Writes the JSON Schemas of `codabra.yml` and the specification     |
+| `codabra upgrade [VERSION]` | Installs the latest Codabra, or `VERSION`, and regenerates the app |
 
-Generate application files from your config. By default, generates for **all**
-providers configured in `codabra.json`.
+## Starting a project
 
-```bash
-codabra generate [options]
+```sh
+codabra create my-app --target go --target nextjs
 ```
 
-| Option                  | Default     | Description                                        |
-| ----------------------- | ----------- | -------------------------------------------------- |
-| `-p, --provider <name>` | _(all)_     | Only generate for this provider                    |
-| `-c, --config <path>`   | auto-detect | Path to config directory                           |
-| `-a, --app-dir <path>`  | auto-detect | Path to target app (only useful with `--provider`) |
+`create` writes `codabra.yml`, a starter specification in `codabra/tasks.yml` (a
+`Task` model with its policy and endpoints, behind the `auth` feature) and a
+`.gitignore`, then generates every target. Without `--target`, it lists the
+packs and asks which ones to use. `--no-generate` stops after writing the files.
 
-**Examples:**
+`add-target` adds a target to an existing project without touching the rest of
+`codabra.yml`, comments included:
 
-```bash
-# Generate for all configured providers
-codabra generate
-
-# Generate only the Next.js provider
-codabra generate --provider nextjs
+```sh
+codabra add-target symfony --name api --port 8000
 ```
 
-## `codabra validate`
+| Option          | Description                                                    |
+| --------------- | -------------------------------------------------------------- |
+| `--name <NAME>` | Name of the target; defaults to the pack                       |
+| `--output <D>`  | Output directory; defaults to `apps/<name>`                    |
+| `--port <PORT>` | Development port; defaults to the pack's, or the next free one |
+| `--no-generate` | Adds the target without generating it                          |
 
-Validate config files without generating any code.
+Both commands give each target its own port, so they can all run at once.
 
-```bash
-codabra validate [options]
+## Running a target
+
+```sh
+codabra dev --target api
 ```
 
-| Option                | Default     | Description              |
-| --------------------- | ----------- | ------------------------ |
-| `-c, --config <path>` | auto-detect | Path to config directory |
+`dev` generates the target, installs its dependencies with the pack's `install`
+command (`npm ci`, `go mod download`, `composer install`), and starts its
+development server with the pack's `dev` command, in the target's output
+directory and with `PORT` set. The dependencies are installed again only when a
+file at the top of the output directory changes, such as `package.json` or
+`go.mod`; `--install` forces it. Codabra remembers what it installed in
+`.codabra/dev.json`, a local file to keep out of version control. The language's
+own tools must be installed: when one is missing, `codabra build` runs the
+target in Docker instead.
 
-## `codabra dev`
+`build` generates the target and builds the image of its `Dockerfile`, tagged
+`<app>-<target>:latest` unless `--tag` is given:
 
-Generate files and start the development server.
-
-```bash
-codabra dev [options]
+```sh
+codabra build --target api
+docker run --rm -p 8080:8080 my-app-api:latest
 ```
 
-| Option                  | Default                 | Description                  |
-| ----------------------- | ----------------------- | ---------------------------- |
-| `-p, --provider <name>` | first in `codabra.json` | Provider dev server to start |
-| `-c, --config <path>`   | auto-detect             | Path to config directory     |
-| `-a, --app-dir <path>`  | auto-detect             | Path to target app           |
-| `--port <port>`         | `3000`                  | Dev server port              |
+Both commands need `--target` when the project has more than one.
 
-If multiple providers are configured and `--provider` is omitted, the first one
-in `codabra.json` is used and a warning is shown.
+## Upgrading
 
-## `codabra build`
-
-Generate files and run the production build.
-
-```bash
-codabra build [options]
-```
-
-| Option                  | Default                 | Description              |
-| ----------------------- | ----------------------- | ------------------------ |
-| `-p, --provider <name>` | first in `codabra.json` | Provider to build        |
-| `-c, --config <path>`   | auto-detect             | Path to config directory |
-| `-a, --app-dir <path>`  | auto-detect             | Path to target app       |
-
-## `codabra upgrade`
-
-Upgrade `@ndnci/codabra` to the latest matching version and regenerate
-application files.
-
-```bash
-codabra upgrade [options]
-```
-
-| Option                    | Default         | Description                       |
-| ------------------------- | --------------- | --------------------------------- |
-| `-v, --version <version>` | latest dist-tag | Pin upgrade to a specific version |
-
-### How dist-tags work
-
-The upgrade command reads the current version spec from your root `package.json`
-and infers the appropriate dist-tag:
-
-| Current spec    | Resolved dist-tag |
-| --------------- | ----------------- |
-| `latest`        | `latest`          |
-| `alpha`         | `alpha`           |
-| `beta`          | `beta`            |
-| `rc`            | `rc`              |
-| `0.3.0-alpha.4` | `alpha`           |
-| `0.2.1`         | `latest`          |
-
-If the npm registry is unreachable, the command falls back to re-running
-`generate` with the installed version.
-
-### Examples
-
-```bash
-# Upgrade to the latest version matching your current dist-tag
-codabra upgrade
-
-# Pin to a specific version
-codabra upgrade --version 0.5.0
-
-# Force a pre-release version
-codabra upgrade --version 0.5.0-alpha.2
-```
-
-## `codabra db`
-
-Manage the database lifecycle — push schemas, generate migration files, and
-apply them.
-
-```bash
-codabra db <action> [options]
-```
-
-### `codabra db push`
-
-Push the current ORM schema directly to the database. The recommended workflow
-for development — no migration files are created.
-
-- **Drizzle + SQLite**: runs automatically after every `codabra generate` (safe,
-  instant).
-- **Drizzle + PostgreSQL / MySQL**: reads `DATABASE_URL` from `.env.local`, then
-  runs `drizzle-kit push`.
-- **Prisma (any database)**: runs `prisma generate && prisma db push`.
-
-```bash
-codabra db push [options]
-```
-
-| Option                  | Default | Description                |
-| ----------------------- | ------- | -------------------------- |
-| `-p, --provider <name>` | _(all)_ | Only run for this provider |
-
-### `codabra db generate`
-
-Generate versioned migration files without applying them. Use this for
-production-ready migration workflows.
-
-```bash
-codabra db generate [options]
-```
-
-| Option                  | Default       | Description                       |
-| ----------------------- | ------------- | --------------------------------- |
-| `-p, --provider <name>` | _(all)_       | Only run for this provider        |
-| `-n, --name <name>`     | `"migration"` | Migration name (Drizzle / Prisma) |
-
-### `codabra db migrate`
-
-Apply pending migration files to the database.
-
-- **Drizzle**: runs `drizzle-kit migrate`.
-- **Prisma**: runs `prisma migrate deploy`.
-
-```bash
-codabra db migrate [options]
-```
-
-| Option                  | Default | Description                |
-| ----------------------- | ------- | -------------------------- |
-| `-p, --provider <name>` | _(all)_ | Only run for this provider |
-
-### How `DATABASE_URL` is resolved
-
-For databases that require a connection string (PostgreSQL, MySQL), the commands
-look for `DATABASE_URL` in this order:
-
-1. The current environment (`process.env.DATABASE_URL`)
-2. The `.env.local` file in the app directory
-
-If neither is set, the command warns and exits without running. The `.env.local`
-file is created automatically by `codabra generate` if it does not exist, with a
-pre-filled value matching the Docker dev service credentials.
-
-### Examples
-
-```bash
-# Push schema after changing a model (SQLite — runs automatically via codabra generate)
-codabra db push
-
-# Push schema for PostgreSQL (requires DATABASE_URL in .env.local or env)
-codabra db push --provider nextjs
-
-# Generate a named migration file
-codabra db generate --name add_articles_table
-
-# Apply pending migrations (CI / production)
-codabra db migrate
-```
-
-## `codabra add-provider`
-
-Add a new framework provider to an existing Codabra project. This command is
-interactive — it prompts you to choose a provider, ORM, and database, then:
-
-1. Updates `codabra.json` with the new provider entry
-2. Initialises the framework app inside `apps/<provider>/`
-3. Injects ORM runtime dependencies into the new app's `package.json`
-4. Runs `pnpm install`
-5. Generates application files for the new provider
-
-```bash
-codabra add-provider
-```
-
-Already-configured providers are excluded from the selection list.
-
-### Example workflow
-
-```bash
-# Your project already has nextjs configured.
-# Add a second provider:
-codabra add-provider
-
-# It then:
-#   1. prompts for the provider, ORM and database
-#   2. updates codabra.json
-#   3. scaffolds apps/go/ (or whichever provider)
-#   4. runs pnpm install
-#   5. runs codabra generate --provider go
-
-# Then start the new provider's dev server:
-codabra dev --provider go
-```
-
-## `create-codabra`
-
-Interactive project scaffolder.
-
-```bash
-npx create-codabra@latest my-app
-```
-
-Prompts:
-
-1. Provider selection (arrow keys)
-2. ORM selection
-3. Database selection
-4. Confirmation
-
-Then scaffolds a full Turborepo monorepo with the chosen provider configured in
-`codabra.json`.
+`codabra upgrade` replaces the binary with the latest release, or with the
+version given, through the release installer, then regenerates the project with
+the new target packs, deleting the files they no longer produce. When Codabra
+was installed with npm, it prints the npm command to run instead.

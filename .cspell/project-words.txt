@@ -26,6 +26,7 @@ insta
 intdiv
 irem
 ldflags
+LOCALAPPDATA
 mbstring
 minijinja
 modeline
@@ -53,6 +54,7 @@ Symfony
 tabler
 thiserror
 trimpath
+tzip
 unportable
 vsprintf
 walkdir

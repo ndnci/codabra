@@ -42,9 +42,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build packages (docs may import types)
-        run: pnpm turbo build --filter=@ndnci/codabra
-
       - name: Build VitePress
         run: pnpm --filter=@codabra/docs build
 

@@ -1,79 +1,64 @@
-# Contributing Overview
+# Contributing
 
-Thank you for your interest in contributing to Codabra! This guide covers the
-monorepo structure, development setup, and how to add new capabilities.
+Codabra is a Rust workspace; target packs are data (TOML and MiniJinja
+templates); the documentation is a VitePress site.
 
-## Monorepo structure
-
-```
+```text
 codabra/
-├── packages/
-│   ├── core/          # Domain model and generation use cases
-│   │   └── src/
-│   │       ├── domain/        # Canonical application definition
-│   │       ├── application/   # Compilation and generation pipeline
-│   │       ├── ports/         # TargetRenderer output port
-│   │       ├── features/      # Reusable feature expansion
-│   │       ├── orm/           # Next.js ORM adapters
-│   │       ├── loader/        # Config file loaders
-│   │       ├── validator/     # Config validators
-│   │       ├── types/         # Shared TypeScript types
-│   │       └── schemas/       # JSON Schemas for VS Code autocomplete
-│   ├── providers/     # Next.js, Node, PHP, Go and Symfony renderers
-│   └── cli/           # `codabra` and `create-codabra` binaries
-└── apps/
-    ├── web/           # Example Next.js app (generated output)
-    └── docs/          # This documentation site
+├── crates/
+│   ├── codabra-ir/        # the canonical application model
+│   ├── codabra-config/    # reading codabra.yml and the specification, JSON Schemas
+│   ├── codabra-compiler/  # specification → model, with every diagnostic
+│   ├── codabra-migrate/   # Codabra 0.2 projects → format 1
+│   ├── codabra-engine/    # packs, rendering, the no-dead-files manifest
+│   └── codabra-cli/       # the codabra command
+├── targets/<pack>/        # target.toml and templates/, embedded in the binary
+├── conformance/           # one application and the HTTP tests every target passes
+├── xtask/                 # cargo xtask targets update|locks|docs
+├── packages/cli/          # the npm package: a launcher for the platform binaries
+├── scripts/               # install.sh, install.ps1, uninstall.sh
+├── packaging/             # release archives and npm packages
+└── apps/docs/             # this site
 ```
 
-## Development setup
+## Setup
 
-**Prerequisites**: Node.js 20.9+, pnpm 9+.
+You need [Rust](https://rustup.rs) (stable), Docker for the conformance suite,
+and Node.js with pnpm for the documentation and the repository's checks.
 
-```bash
-# Clone and install
-git clone https://github.com/your-org/codabra
-cd codabra
-pnpm install
-
-# Build all packages in dependency order
-pnpm build
-
-# Type-check all packages
-pnpm typecheck
-
-# Unit and renderer contract tests
-pnpm test
-
-# Formatting and lint
-pnpm format:check
-pnpm lint
-
-# Watch mode (rebuilds on change)
-pnpm --filter @codabra/core dev
+```sh
+pnpm install                       # formatting, lint and commit hooks
+cargo build                        # target/debug/codabra
+cargo test --workspace
+conformance/run.sh go              # generate, check, build and test one target
+pnpm docs:dev                      # this site, on localhost
 ```
 
-## Running the local CLI
+## Checks
 
-```bash
-# After building, use the local CLI:
-node packages/cli/bin/codabra.js generate
-node packages/cli/bin/create-codabra.js my-new-project
-```
+Pull requests pass the **CI ok** check, which needs:
 
-## Adding a new feature
+- `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace` on Linux, macOS and Windows;
+- the minimum Rust version and `cargo deny check`;
+- the conformance suite on every pack;
+- `cargo xtask targets docs --check`: the generated pages are current;
+- `pnpm format:check`, `pnpm lint`, `pnpm spellcheck` and `pnpm docs:build`.
 
-1. Implement the feature in `packages/core/src/`
-2. Export it from `packages/core/src/index.ts`
-3. Write a test
-4. Update the relevant page in `apps/docs/`
+## Changing a target
 
-## Key design principles
+A pack is `targets/<name>/target.toml` and its `templates/` (see
+[Target packs](/format/packs)). Change the templates, bump `revision`, then run
+`conformance/run.sh <name>`. A new capability needs a request in
+`conformance/tests/` that every pack passes.
 
-- **OrmAdapter** — new ORMs plug in via the Strategy Pattern
-  (`packages/core/src/orm/`)
-- **ApplicationDefinition** — shared semantics never contain framework syntax
-- **TargetRenderer** — pure function turning the application model into a
-  relative file plan
-- **Provider** — lifecycle and filesystem adapter around a renderer
-- **No renderer I/O** — path validation runs before the CLI writes files
+`cargo xtask targets update` moves the pinned versions to the latest releases
+and regenerates the lock files; the weekly **Targets update** workflow does the
+same and opens a pull request.
+
+## Releasing
+
+The version is in `Cargo.toml` and `packages/cli/package.json`, and
+`CHANGELOG.md` has a section for it. Pushing the tag `vX.Y.Z` builds the
+archives, publishes the GitHub release with the installers and checksums, then
+the npm packages; the container workflow publishes the image.

@@ -1,7 +1,6 @@
 node_modules/
 dist/
 target/
-.turbo/
 *.log
 .DS_Store
 **/.vitepress/cache/
@@ -13,7 +12,7 @@ target/
 .codabra/schemas*
 # A Codabra 0.2 project, kept as it was to test the migration.
 !/crates/codabra-migrate/tests/fixtures/*/.codabra/schemas/
-packages/cli/schemas/
 
 # Copied at publish time (see packages/cli/package.json prepack/postpack)
 packages/cli/README.md
+packages/cli/CHANGELOG.md

@@ -1,48 +1,25 @@
 {
   "name": "@ndnci/codabra",
-  "version": "0.2.0",
-  "description": "Codabra CLI — generate and orchestrate applications from config files",
+  "version": "0.3.0",
+  "description": "Describe an application once, in YAML, and generate it in the language you choose",
   "homepage": "https://ndnci.github.io/codabra/",
   "repository": {
     "type": "git",
     "url": "https://github.com/ndnci/codabra.git",
     "directory": "packages/cli"
   },
+  "license": "Elastic-2.0",
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
   "bin": {
-    "codabra": "./bin/codabra.js",
-    "create-codabra": "./bin/create-codabra.js"
+    "codabra": "./bin/codabra.js"
   },
   "files": [
-    "dist",
     "bin",
-    "schemas",
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsup",
-    "dev": "tsup --watch",
-    "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
-    "clean": "rm -rf dist",
-    "prepack": "cp ../../README.md ./README.md",
-    "postpack": "rm -f ./README.md"
-  },
-  "dependencies": {
-    "commander": "^12.0.0",
-    "@inquirer/prompts": "^8.8.2",
-    "chalk": "^4.1.2",
-    "ora": "^5.4.1"
-  },
-  "devDependencies": {
-    "@codabra/core": "workspace:*",
-    "@codabra/providers": "workspace:*",
-    "tsup": "^8.0.0",
-    "typescript": "^5.4.0",
-    "@types/node": "^20.12.0"
+    "prepack": "cp ../../README.md ../../CHANGELOG.md .",
+    "postpack": "rm -f README.md CHANGELOG.md"
   },
   "engines": {
     "node": ">=18.0.0"

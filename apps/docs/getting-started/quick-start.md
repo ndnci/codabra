@@ -1,85 +1,75 @@
-# Quick Start
+# Quick start
 
-## 1. Create your project
+## 1. Create a project
 
-```bash
-npx @ndnci/codabra@alpha create my-app
+```sh
+codabra create my-app --target node
 cd my-app
-pnpm install
 ```
 
-## 2. Define a model
+Without `--target`, `create` lists the target packs and asks which ones you
+want. It writes:
 
-Edit `config/models/User.json`:
-
-```json
-{
-  "name": "User",
-  "fields": {
-    "email": "string",
-    "name": "string",
-    "createdAt": "date_now"
-  }
-}
+```text
+my-app/
+├── codabra.yml          # settings: name, features, targets
+├── codabra/tasks.yml    # the specification: a Task model, its policy, its endpoints
+├── .gitignore
+├── .codabra/manifest.json
+└── apps/node/           # the generated application
 ```
 
-## 3. Define routes
+## 2. Run it
 
-Edit `config/routes/Users.json`:
-
-```json
-{
-  "routes": [
-    { "method": "GET", "path": "/api/users", "response": "User[]" },
-    {
-      "method": "POST",
-      "path": "/api/users",
-      "body": { "email": "string", "name": "string" },
-      "response": "User"
-    },
-    {
-      "method": "GET",
-      "path": "/api/users/:id",
-      "params": { "id": "uuid" },
-      "response": "User"
-    },
-    { "method": "DELETE", "path": "/api/users/:id", "params": { "id": "uuid" } }
-  ]
-}
+```sh
+codabra dev
 ```
 
-## 4. Define a view
+`dev` installs the application's dependencies the first time (here with
+`npm ci`) and starts it on its port, 3000 for `node`. The `auth` feature adds
+sign-up and sign-in:
 
-Edit `config/views/LoginPage.json`:
-
-```json
-{
-  "name": "LoginPage",
-  "path": "/login",
-  "root": {
-    "type": "form",
-    "fields": [
-      { "type": "input", "id": "email", "label": "Email" },
-      { "type": "input", "id": "password", "label": "Password" },
-      { "type": "button", "label": "Login" }
-    ]
-  }
-}
+```sh
+curl -s localhost:3000/api/auth/register -H 'content-type: application/json' \
+  -d '{"email":"ada@example.com","password":"correct horse battery"}'
 ```
 
-## 5. Generate and start
+The answer carries a token; send it as `Authorization: Bearer <token>` to create
+and list tasks at `/api/tasks`.
 
-```bash
-pnpm codabra generate   # generates TypeScript types, API routes, pages
-pnpm codabra dev        # generates + starts the dev server
+## 3. Change the specification
+
+Add a field to `codabra/tasks.yml`:
+
+```yaml
+models:
+  Task:
+    fields:
+      dueOn: date?
 ```
 
-Your app is now running at `http://localhost:3000` with:
+`codabra validate` checks the change; `codabra dev` (or `codabra generate`)
+rewrites the application. The database schema follows at the next start.
 
-- `GET /api/users` — returns `[]`
-- `POST /api/users` — returns `{ success: true }`
-- `GET /api/users/:id` — returns `{}`
-- `DELETE /api/users/:id` — returns `{ success: true }`
-- `/login` — renders a login form
+## 4. Add a language
 
-All generated from config — no manual code written!
+```sh
+codabra add-target go
+codabra dev --target go
+```
+
+The same application, in Go, on port 8080. Both targets answer the same requests
+in the same way.
+
+## 5. Ship it
+
+```sh
+codabra build --target go
+docker run --rm -p 8080:8080 my-app-go:latest
+```
+
+## Next steps
+
+- [The specification](/format/overview) and its [reference](/format/reference)
+- [Commands](/cli/commands)
+- [Target packs](/format/packs), to change what a target generates

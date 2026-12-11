@@ -2,8 +2,15 @@
 
 Instructions for AI coding agents working in this repository.
 
-- Run the checks that match your change (`pnpm format:check`, `pnpm lint`,
-  `pnpm typecheck`, `pnpm test`, `pnpm build`) before opening a pull request.
+- Run the checks that match your change before opening a pull request:
+  `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace`, `conformance/run.sh <pack>` for a changed pack,
+  `cargo xtask targets docs --check`, `pnpm format:check`, `pnpm lint`,
+  `pnpm spellcheck` and `pnpm docs:build`.
+- The version lives in `Cargo.toml` (`workspace.package`) and
+  `packages/cli/package.json`, always the same. Check the latest published
+  version on https://www.npmjs.com/package/@ndnci/codabra first: a version that
+  is not published yet stays as it is.
 - Keep the documentation (`apps/docs`) and `CHANGELOG.md` up to date with
   user-facing changes.
 - Each commit has a single author, the maintainer's Git identity: never add

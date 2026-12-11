@@ -223,7 +223,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Upgrade { release } => {
             let start = start_dir(cli.dir.as_deref())?;
             let root = codabra_config::find_root(&start);
-            let installation = run::Installation::detect(root.as_deref())?;
+            let installation = run::Installation::detect(&start)?;
             if !run::upgrade(&installation, release.as_deref())? {
                 return Ok(ExitCode::SUCCESS);
             }

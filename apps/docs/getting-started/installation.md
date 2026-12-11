@@ -1,33 +1,74 @@
 # Installation
 
-## Requirements
+Codabra is a single binary for Linux (x64, arm64), macOS (Intel, Apple silicon)
+and Windows (x64). It needs nothing else to generate code.
 
-- Node.js ≥ 18
-- pnpm ≥ 9
+## Linux and macOS
 
-## Create a new project
-
-```bash
-npx @ndnci/codabra@alpha create my-app
+```sh
+curl -fsSL https://github.com/ndnci/codabra/releases/latest/download/install.sh | sh
 ```
 
-This will:
+The script installs `codabra` into `~/.local/bin` for the current user, after
+checking the download against the release's `SHA256SUMS`. It accepts
+`--version X.Y.Z` and `--prefix DIR`, and records what it installed, so an
+update removes what the new version no longer ships and
+`sh ~/.local/lib/codabra/uninstall.sh` removes everything.
 
-1. Ask you to choose a provider (currently: Next.js)
-2. Ask you to choose an ORM (Drizzle or Prisma)
-3. Ask you to choose a database (SQLite, PostgreSQL, or MySQL)
-4. Scaffold a Turborepo monorepo
-5. Initialise the framework app
-6. Create example config files
+## Windows
 
-## Install in an existing project
+In PowerShell:
 
-```bash
-pnpm add -g @ndnci/codabra
+```powershell
+irm https://github.com/ndnci/codabra/releases/latest/download/install.ps1 | iex
 ```
 
-or use it via your project's dev dependencies:
+`codabra.exe` goes to `%LOCALAPPDATA%\Programs\codabra\bin`, which is added to
+your `PATH`.
 
-```bash
-pnpm add -D @ndnci/codabra
+## npm
+
+```sh
+npm install --global @ndnci/codabra
 ```
+
+or, in a JavaScript project, as a development dependency:
+
+```sh
+npm install --save-dev @ndnci/codabra
+```
+
+npm installs only the binary built for your system, through an optional
+dependency such as `@ndnci/codabra-linux-x64`; Node.js only starts it.
+
+## Docker
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ndnci/codabra generate
+```
+
+The image holds only the static binary. It generates and validates projects;
+`codabra dev` and `codabra build` need the target's tools or Docker on your
+machine.
+
+## Upgrading
+
+```sh
+codabra upgrade
+```
+
+`upgrade` installs the latest release where Codabra already is, then regenerates
+the project of the current directory with the new target packs. When Codabra
+came from npm, it prints the npm command to run instead.
+
+## From source
+
+With [Rust](https://rustup.rs) installed:
+
+```sh
+cargo install --locked --git https://github.com/ndnci/codabra codabra-cli
+```
+
+## Next steps
+
+Continue with the [Quick start](/getting-started/quick-start).
