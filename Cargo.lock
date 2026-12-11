@@ -843,7 +843,7 @@ checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
 name = "codabra-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anstream",
  "anstyle",
@@ -860,7 +860,7 @@ dependencies = [
 
 [[package]]
 name = "codabra-compiler"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "codabra-config",
  "codabra-ir",
@@ -873,7 +873,7 @@ dependencies = [
 
 [[package]]
 name = "codabra-config"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "indexmap",
  "schemars",
@@ -888,7 +888,7 @@ dependencies = [
 
 [[package]]
 name = "codabra-desktop"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "codabra-cli",
@@ -905,7 +905,7 @@ dependencies = [
 
 [[package]]
 name = "codabra-engine"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "codabra-compiler",
  "codabra-config",
@@ -924,7 +924,7 @@ dependencies = [
 
 [[package]]
 name = "codabra-ir"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -932,7 +932,7 @@ dependencies = [
 
 [[package]]
 name = "codabra-migrate"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "codabra-compiler",
  "codabra-config",

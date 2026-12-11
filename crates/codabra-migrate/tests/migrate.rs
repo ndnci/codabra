@@ -87,6 +87,23 @@ fn migrates_a_legacy_project() {
     assert!(matches!(plan(dir.path()), Err(Error::AlreadyMigrated(_))));
 }
 
+/// A sign-in form in a project without authenticated routes: the auth feature is added and the
+/// form signs in through it, so the migrated project compiles.
+#[test]
+fn migrates_a_sign_in_form() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/legacy-sign-in"), dir.path());
+    plan(dir.path()).unwrap().apply().unwrap();
+
+    let project = fs::read_to_string(dir.path().join("codabra.yml")).unwrap();
+    assert!(project.contains("features: [auth]"), "{project}");
+    let view = fs::read_to_string(dir.path().join("codabra/views/LoginPage.yml")).unwrap();
+    assert!(view.contains("endpoint: POST /api/auth/login"), "{view}");
+    let compilation = codabra_compiler::compile_dir(dir.path(), &["nextjs"].map(String::from)).unwrap();
+    let diagnostics: Vec<String> = compilation.diagnostics.iter().map(ToString::to_string).collect();
+    assert_eq!(diagnostics, Vec::<String>::new());
+}
+
 #[test]
 fn refuses_a_directory_without_a_project() {
     let dir = tempfile::tempdir().unwrap();

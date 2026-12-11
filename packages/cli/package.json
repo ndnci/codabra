@@ -1,6 +1,6 @@
 {
   "name": "@ndnci/codabra",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Describe an application once, in YAML, and generate it in the language you choose",
   "homepage": "https://ndnci.github.io/codabra/",
   "repository": {

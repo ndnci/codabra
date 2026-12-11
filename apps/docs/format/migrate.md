@@ -23,22 +23,22 @@ The new files are written first, then every file of the old format is removed:
 are removed from `.vscode/settings.json`. Nothing of the old format stays
 behind.
 
-| Codabra 0.2                               | Format 1                                                             |
-| ----------------------------------------- | -------------------------------------------------------------------- |
-| `providers`                               | `targets`; `orm` becomes a target option                             |
-| `database: memory`                        | `database: sqlite`: data now persists                                |
-| `number`, `boolean`, `date`, `date_now`   | `int`, `bool`, `datetime`, `datetime` with `default: now`, read-only |
-| `required: false`                         | `?` after the type                                                   |
-| `one-to-many` relation                    | `Model[]` with `via`, and the field pointing back on the other side  |
-| Route `validation`                        | `rules` of the model fields                                          |
-| Routes                                    | `endpoints`, as `list`, `get`, `create`, `update`, `delete`, `run`   |
-| A `DELETE` route without `response`       | Deletes the record of the other routes on its path                   |
-| `voters`, `self` conditions               | `policies`, `resource.userId == user.id`                             |
-| Steps with `$name` and the `result` value | Typed steps; `$name` becomes `name`, texts are quoted                |
-| `condition` in JavaScript                 | An expression: `===` becomes `==`                                    |
-| `onUserCreated` events                    | `User.created`, through a handler that receives the record           |
-| A form without a route, with a password   | A form that submits to `POST /api/auth/login`                        |
-| `auth: true` routes or voters             | The `auth` feature, with real sessions                               |
+| Codabra 0.2                               | Format 1                                                               |
+| ----------------------------------------- | ---------------------------------------------------------------------- |
+| `providers`                               | `targets`; `orm` becomes a target option                               |
+| `database: memory`                        | `database: sqlite`: data now persists                                  |
+| `number`, `boolean`, `date`, `date_now`   | `int`, `bool`, `datetime`, `datetime` with `default: now`, read-only   |
+| `required: false`                         | `?` after the type                                                     |
+| `one-to-many` relation                    | `Model[]` with `via`, and the field pointing back on the other side    |
+| Route `validation`                        | `rules` of the model fields                                            |
+| Routes                                    | `endpoints`, as `list`, `get`, `create`, `update`, `delete`, `run`     |
+| A `DELETE` route without `response`       | Deletes the record of the other routes on its path                     |
+| `voters`, `self` conditions               | `policies`, `resource.userId == user.id`                               |
+| Steps with `$name` and the `result` value | Typed steps; `$name` becomes `name`, texts are quoted                  |
+| `condition` in JavaScript                 | An expression: `===` becomes `==`                                      |
+| `onUserCreated` events                    | `User.created`, through a handler that receives the record             |
+| A form without a route, with a password   | A form that submits to `POST /api/auth/login`, with the `auth` feature |
+| `auth: true` routes or voters             | The `auth` feature, with real sessions                                 |
 
 The command lists the changes of meaning worth reading, then compiles the
 migrated project and reports anything left to fix: an expression that relied on
