@@ -6,7 +6,7 @@ name = "nextjs"
 extends = "node"
 title = "Next.js"
 description = "HTTP API in TypeScript with Next.js route handlers and SQLite"
-revision = 1
+revision = 2
 default_port = 3000
 
 [versions]

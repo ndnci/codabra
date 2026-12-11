@@ -6,7 +6,7 @@ name = "symfony"
 extends = "php"
 title = "Symfony"
 description = "HTTP API in PHP with Symfony and SQLite, served by FrankenPHP"
-revision = 1
+revision = 2
 
 [versions]
 symfony = "8.2"

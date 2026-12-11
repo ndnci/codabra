@@ -37,7 +37,8 @@ manifests.
 
 <!-- targets:end -->
 
-The generated application is complete: storage with a schema created at start,
+The generated application is complete: storage whose schema follows the
+specification at each start ([Changing models](./reference#changing-models)),
 validation, authentication with Argon2id passwords and bearer sessions,
 policies, functions, events and a `Dockerfile`. Every target passes the same
 [conformance suite](https://github.com/ndnci/codabra/tree/main/conformance), so

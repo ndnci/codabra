@@ -33,12 +33,46 @@ export function open(path: string): DatabaseSync {
   return db;
 }
 
-/** Creates the tables that do not exist yet. */
+/**
+ * Creates the tables that do not exist yet, and adds the columns that tables created by an
+ * earlier version lack. A column removed from the specification stays, with its data.
+ */
 export function migrate(db: DatabaseSync): void {
   for (const statement of schema) {
     db.exec(statement);
   }
+  const existing = new Map<string, Set<string>>();
+  for (const c of columns) {
+    let names = existing.get(c.table);
+    if (names === undefined) {
+      names = new Set(db.prepare("SELECT name FROM pragma_table_info(?)").all(c.table).map((row) => String(row.name)));
+      existing.set(c.table, names);
+    }
+    if (names.has(c.name)) {
+      continue;
+    }
+    if (c.fills && db.prepare(`SELECT 1 FROM ${c.table} LIMIT 1`).get() !== undefined) {
+      throw new Error(`migrate: ${c.table} has rows, and its new column ${c.name} has no value to give them: make the field optional or give it a default`);
+    }
+    db.exec(`ALTER TABLE ${c.table} ADD COLUMN ${c.name} ${c.definition}`);
+    if (c.unique) {
+      db.exec(`CREATE UNIQUE INDEX ${c.table}_${c.name}_key ON ${c.table} (${c.name})`);
+    }
+    names.add(c.name);
+  }
 }
+
+/**
+ * Every column, with how to add it to a table an earlier version created; `fills` tells that
+ * rows already there would need a value the specification does not give.
+ */
+const columns: { table: string; name: string; definition: string; fills: boolean; unique: boolean }[] = [
+{% for model in app.models %}
+{% for field in model.fields if field.added_column %}
+  { table: "{{ model.table }}", name: "{{ field.column }}", definition: {{ field.added_column.definition | tojson }}, fills: {{ "true" if field.added_column.fills else "false" }}, unique: {{ "true" if field.unique else "false" }} },
+{% endfor %}
+{% endfor %}
+];
 
 const schema = [
 {% for model in app.models %}

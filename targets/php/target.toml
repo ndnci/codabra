@@ -4,7 +4,7 @@
 name = "php"
 title = "PHP"
 description = "HTTP API in plain PHP with SQLite, served by FrankenPHP"
-revision = 1
+revision = 2
 ir_version = 1
 default_port = 8080
 databases = ["sqlite"]

@@ -66,6 +66,9 @@ This file is managed with
   image.
 - Add `codabra upgrade`, which installs the latest release and regenerates the
   project.
+- Generated applications add the columns of new fields to existing tables when
+  they start, with the field's default for the rows already there, and refuse to
+  start when a new required field has no value to give them.
 - Target names in `codabra.yml` are checked against the available packs instead
   of a fixed list.
 

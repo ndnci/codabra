@@ -71,6 +71,17 @@ A field is a type, or a mapping with these keys:
 
 A `password` field is write-only: clients send it, the server never returns it.
 
+### Changing models
+
+The generated application keeps its SQLite database in step with the
+specification when it starts: it creates the tables of new models and adds the
+columns of new fields to existing tables. Rows already there get the field's
+`default`, or `null` when the field is optional. A new required field with no
+literal default (or with `now`/`today`) cannot be filled in for them: the
+application then refuses to start while the table has rows, and says so; make
+the field optional or give it a default. A field you remove keeps its column and
+its data, and a new `unique` field gets a unique index.
+
 ### Relations
 
 | Written                                | Meaning                                                    |

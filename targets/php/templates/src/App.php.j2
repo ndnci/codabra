@@ -43,12 +43,50 @@ final class App
         return $db;
     }
 
-    /** Creates the tables that do not exist yet. */
+    /**
+     * Every column, with how to add it to a table an earlier version created: table, column,
+     * definition, whether rows already there would need a value the specification does not
+     * give, and whether it is unique.
+     */
+    private const array COLUMNS = [
+{% for model in app.models %}
+{% for field in model.fields if field.added_column %}
+        [{{ model.table | squote }}, {{ field.column | squote }}, {{ field.added_column.definition | squote }}, {{ "true" if field.added_column.fills else "false" }}, {{ "true" if field.unique else "false" }}],
+{% endfor %}
+{% endfor %}
+    ];
+
+    /**
+     * Creates the tables that do not exist yet, and adds the columns that tables created by an
+     * earlier version lack. A column removed from the specification stays, with its data.
+     */
     public static function migrate(\PDO $db): void
     {
         $db->exec('PRAGMA journal_mode = WAL');
         foreach (self::SCHEMA as $statement) {
             $db->exec($statement);
+        }
+        $existing = [];
+        foreach (self::COLUMNS as [$table, $column, $definition, $fills, $unique]) {
+            if (!isset($existing[$table])) {
+                $names = $db->prepare('SELECT name FROM pragma_table_info(?)');
+                $names->execute([$table]);
+                $existing[$table] = array_fill_keys(array_map(strval(...), $names->fetchAll(\PDO::FETCH_COLUMN)), true);
+            }
+            if (isset($existing[$table][$column])) {
+                continue;
+            }
+            if ($fills) {
+                $rows = $db->query("SELECT 1 FROM {$table} LIMIT 1");
+                if ($rows !== false && $rows->fetchColumn() !== false) {
+                    throw new \RuntimeException("migrate: {$table} has rows, and its new column {$column} has no value to give them: make the field optional or give it a default");
+                }
+            }
+            $db->exec("ALTER TABLE {$table} ADD COLUMN {$column} {$definition}");
+            if ($unique) {
+                $db->exec("CREATE UNIQUE INDEX {$table}_{$column}_key ON {$table} ({$column})");
+            }
+            $existing[$table][$column] = true;
         }
     }
 
