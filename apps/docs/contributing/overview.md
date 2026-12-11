@@ -16,9 +16,9 @@ codabra/
 ├── targets/<pack>/        # target.toml and templates/, embedded in the binary
 ├── conformance/           # one application and the HTTP tests every target passes
 ├── xtask/                 # cargo xtask targets update|locks|docs
-├── packages/cli/          # the npm package: a launcher for the platform binaries
+├── packages/cli/          # the npm package: a launcher that downloads the binary
 ├── scripts/               # install.sh, install.ps1, uninstall.sh
-├── packaging/             # release archives, npm packages, the Linux menu entry
+├── packaging/             # release archives, the npm package, the Linux menu entry
 └── apps/docs/             # this site
 ```
 
@@ -69,4 +69,4 @@ same and opens a pull request.
 The version is in `Cargo.toml` and `packages/cli/package.json`, and
 `CHANGELOG.md` has a section for it. Pushing the tag `vX.Y.Z` builds the
 archives, publishes the GitHub release with the installers and checksums, then
-the npm packages; the container workflow publishes the image.
+the npm package; the container workflow publishes the image.

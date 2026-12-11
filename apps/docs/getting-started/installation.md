@@ -38,8 +38,17 @@ or, in a JavaScript project, as a development dependency:
 npm install --save-dev @ndnci/codabra
 ```
 
-npm installs only the binary built for your system, through an optional
-dependency such as `@ndnci/codabra-linux-x64`; Node.js only starts it.
+The package is a small launcher. On its first run, it downloads the binary for
+your system from the GitHub release of the same version, checks it against the
+release's `SHA256SUMS` and keeps it in the package (or in your user cache when
+the package is read-only); Node.js then only starts it, and npm removes it with
+the package. The first run therefore needs access to `github.com`:
+
+- `CODABRA_DOWNLOAD_URL` downloads from a mirror of
+  `https://github.com/ndnci/codabra/releases/download` instead;
+- `CODABRA_BINARY=/path/to/codabra` runs a binary you installed yourself,
+  without downloading anything;
+- behind a proxy, set `NODE_USE_ENV_PROXY=1` so that Node.js uses `HTTPS_PROXY`.
 
 ## Docker
 

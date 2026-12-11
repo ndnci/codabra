@@ -101,7 +101,7 @@ through a weekly update.
 crates/      the Rust workspace: model, reader, compiler, engine, CLI, desktop
 targets/     the target packs
 conformance/ the HTTP tests every target passes
-packages/cli the npm package (a launcher for the platform binaries)
+packages/cli the npm package (a launcher that downloads the binary)
 apps/docs    the documentation
 ```
 

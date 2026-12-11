@@ -90,7 +90,14 @@ impl Installation {
     /// `cwd` tells a project's own npm installation (in `node_modules` of `cwd` or of a
     /// directory above it) from a global one.
     pub fn detect(cwd: &Path) -> anyhow::Result<Installation> {
-        let exe = std::env::current_exe().context("cannot find the codabra binary")?;
+        // The npm launcher names its package: the binary it downloaded may be in the user cache.
+        let exe = match std::env::var_os("CODABRA_NPM_PACKAGE") {
+            Some(package) => {
+                let package = PathBuf::from(package);
+                fs::canonicalize(&package).unwrap_or(package).join("bin").join("codabra")
+            }
+            None => std::env::current_exe().context("cannot find the codabra binary")?,
+        };
         let exe = fs::canonicalize(&exe).unwrap_or(exe);
         if let Some(modules) = exe.ancestors().find(|dir| dir.file_name().is_some_and(|name| name == "node_modules")) {
             let cwd = fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
