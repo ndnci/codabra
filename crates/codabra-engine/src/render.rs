@@ -112,6 +112,7 @@ fn environment(pack: &Pack) -> Result<Environment<'static>, EngineError> {
     env.add_filter("kebab", |name: String| naming::kebab_case(&name));
     env.add_filter("plural", |name: String| naming::plural(&name));
     env.add_filter("quote", |text: String| serde_json::to_string(&text).unwrap_or_default());
+    env.add_filter("squote", |text: String| single_quote(&text));
     env.add_filter("pad", |text: String, width: usize| format!("{text:<width$}"));
     env.add_filter("prefix_lines", |text: String, prefix: String| {
         text.lines()
@@ -143,6 +144,12 @@ fn environment(pack: &Pack) -> Result<Environment<'static>, EngineError> {
     });
     env.add_function("code_for_status", |status: u16| http::code_for_status(status));
     Ok(env)
+}
+
+/// A single-quoted string literal, with `\\` and `'` escaped: PHP and Python read it without
+/// interpolation.
+fn single_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\\', "\\\\").replace('\'', "\\'"))
 }
 
 /// Spells a context type with a type table: an entry per scalar name, `enum`, `model` and
@@ -250,6 +257,11 @@ mod tests {
             Ok("[]string".into())
         );
         assert!(spell(json!({ "name": "float", "optional": false })).is_err_and(|error| error.contains("no entry `float`")));
+    }
+
+    #[test]
+    fn single_quotes() {
+        assert_eq!(single_quote(r"it's a\b $x"), r"'it\'s a\\b $x'");
     }
 
     #[test]

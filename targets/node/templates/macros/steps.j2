@@ -1,0 +1,67 @@
+{#
+  TypeScript statements of function bodies. Each macro renders at column 0; `steps` indents
+  nested blocks with prefix_lines. Locals are camel case and generated names are not (model
+  classes, functions), or are reserved words of the pack, so a binding never hides them.
+#}
+{% import "macros/expr.j2" as x %}
+
+{# Binds the result of a call when it is read. #}
+{% macro bind(local, used, call) %}
+{% if used %}const {{ local }} = {{ call }};{% else %}{{ call }};{% endif %}
+{% endmacro %}
+
+{# The SQL after FROM of a find or list, and its arguments. #}
+{% macro clause(s, tail) %}
+{% set sql %}{% if s.filter %} WHERE {% for a in s.filter %}{{ a.column }} IS ?{{ " AND " if not loop.last }}{% endfor %}{% endif %}{{ tail }}{% endset %}
+{{ sql | quote }}{% for a in s.filter %}, {{ x.stored(a.value, a.type) | trim }}{% endfor %}
+{% endmacro %}
+
+{# The values of a create or update. #}
+{% macro data(items) %}
+{ {% for a in items %}{{ a.field }}: {{ x.expr(a.value) | trim }}{{ ", " if not loop.last }}{% endfor %} }
+{% endmacro %}
+
+{% macro steps(list, fn) %}
+{% for s in list %}
+{{ step(s, fn) | trim("\n") }}
+{% endfor %}
+{% endmacro %}
+
+{% macro step(s, fn) %}
+{% if s.step == "let" and s.used %}
+const {{ s.local }} = {{ x.expr(s.value) | trim }};
+{% elif s.step == "find" %}
+{{ bind(s.local, s.used, s.model ~ ".find(c, " ~ clause(s, " ORDER BY rowid LIMIT 1") | trim ~ ")") }}
+{% elif s.step == "list" %}
+{% set order %} ORDER BY {% for o in s.order %}{{ o.column }}{{ " DESC" if o.descending }}, {% endfor %}rowid{{ " LIMIT ?" if s.limit }}{% endset %}
+{% set call %}{{ s.model }}.select(c, {{ clause(s, order) | trim }}{% if s.limit %}, {{ x.expr(s.limit) | trim }}{% endif %}){% endset %}
+{{ bind(s.local, s.used, call) }}
+{% elif s.step == "create" %}
+{{ bind(s.local, s.used, s.model ~ ".create(c, " ~ data(s.data) | trim ~ ")") }}
+{% elif s.step == "update" %}
+{{ bind(s.local, s.used, s.model ~ ".update(c, " ~ x.expr(s.id) | trim ~ ", " ~ data(s.data) | trim ~ ")") }}
+{% elif s.step == "delete" %}
+{{ s.model }}.delete(c, {{ x.expr(s.id) | trim }});
+{% elif s.step == "if" %}
+if ({{ x.expr(s.condition) | trim }}) {
+{{ steps(s.then, fn) | trim("\n") | prefix_lines("  ") }}
+{% if s.else %}
+} else {
+{{ steps(s.else, fn) | trim("\n") | prefix_lines("  ") }}
+{% endif %}
+}
+{% elif s.step == "call" %}
+{% set call %}{{ s.function }}(c{% for a in s.args %}, {% if a.value %}{{ x.expr(a.value) | trim }}{% else %}{{ a.type | type("ts_zero") }}{% endif %}{% endfor %}){% endset %}
+{% if s.returns %}{{ bind(s.local, s.used, call) }}{% else %}{{ call }};{% endif %}
+{% elif s.step == "fail" %}
+throw rt.fail({{ s.status }}, {{ s.code | quote }}, {{ s.message | quote }});
+{% elif s.step == "return" %}
+{% if s.value and fn.returns %}
+return {{ x.expr(s.value) | trim }};
+{% elif fn.returns %}
+return {{ fn.returns | type("ts_zero") }};
+{% else %}
+return;
+{% endif %}
+{% endif %}
+{% endmacro %}

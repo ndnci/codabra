@@ -1,0 +1,79 @@
+{#
+  PHP expressions. Every macro returns code with surrounding white space: callers trim it.
+
+  Representation: a scalar is its PHP type, an optional value may be null, a record an instance
+  of its model class, a list an array. A datetime is its text (UTC, milliseconds, Z), which
+  compares in time order. Integers and floats compare by value (==); everything else strictly.
+#}
+
+{# Precedence of the operators rendered infix; comparisons do not associate. #}
+{% set prec = {"coalesce": 1, "or": 2, "and": 3, "eq": 4, "ne": 4, "lt": 5, "le": 5, "gt": 5, "ge": 5, "concat": 6, "add": 7, "sub": 7, "mul": 8, "div": 8, "rem": 8, "unary": 9, "member": 10} %}
+{% set symbols = {"coalesce": "??", "or": "||", "and": "&&", "lt": "<", "le": "<=", "gt": ">", "ge": ">=", "concat": ".", "add": "+", "sub": "-", "mul": "*", "div": "/", "rem": "%"} %}
+
+{# The operator e renders with: concat for strings, none for calls. #}
+{% macro op(e) %}
+{% if e.kind != "binary" or e.op == "in" %}
+{% elif e.op == "div" and e.type.name == "int" %}
+{% elif e.op in ["eq", "ne"] and e.left.type.name == "model" and e.right.type.name == "model" and not (e.left.kind == "literal" or e.right.kind == "literal") %}
+{% elif e.op == "add" and e.type.name in ["string", "text"] %}concat
+{% else %}{{ e.op }}
+{% endif %}
+{% endmacro %}
+
+{% macro operand(e, outer, right=false) %}
+{% set own = op(e) | trim %}
+{% if own and (prec[own] < prec[outer] or (prec[own] == prec[outer] and (right or outer in ["eq", "ne", "lt", "le", "gt", "ge"]))) %}({{ expr(e) | trim }}){% else %}{{ expr(e) | trim }}{% endif %}
+{% endmacro %}
+
+{% macro expr(e) %}
+{% if e.kind == "literal" %}
+{% if e.literal == "null" %}null{% elif e.literal == "string" %}{{ e.value | squote }}{% elif e.literal == "bool" %}{{ "true" if e.value else "false" }}{% else %}{{ e.value }}{% endif %}
+{% elif e.kind == "var" %}
+{{ "$c->user" if e.binding == "user" else "$" ~ e.local }}
+{% elif e.kind == "member" %}
+{{ operand(e.object, "member") | trim }}{{ "?->" if e.object.type.optional else "->" }}{{ e.field }}
+{% elif e.kind == "unary" %}
+{% set o = e.operand %}
+{% set nested = o.kind == "unary" or (o.kind == "literal" and o.literal in ["int", "float"] and o.value < 0) %}
+{{ "!" if e.op == "not" else "-" }}{% if nested and e.op != "not" %}({{ expr(o) | trim }}){% else %}{{ operand(o, "unary") | trim }}{% endif %}
+{% elif e.kind == "binary" %}
+{{ binary(e) }}
+{% elif e.kind == "call" %}
+{{ call(e) }}
+{% elif e.kind == "list" %}
+[{% for item in e.items %}{{ expr(item) | trim }}{{ ", " if not loop.last }}{% endfor %}]
+{% endif %}
+{% endmacro %}
+
+{% macro binary(e) %}
+{% set own = op(e) | trim %}
+{% set l = e.left %}
+{% set r = e.right %}
+{% if own in ["eq", "ne"] %}
+{% set numeric = (l.type.name == "int" and r.type.name == "float") or (l.type.name == "float" and r.type.name == "int") %}
+{{ operand(l, own) | trim }} {{ ("==" if numeric else "===") if own == "eq" else ("!=" if numeric else "!==") }} {{ operand(r, own, true) | trim }}
+{% elif own %}
+{{ operand(l, own) | trim }} {{ symbols[own] }} {{ operand(r, own, true) | trim }}
+{% elif e.op == "div" %}
+intdiv({{ expr(l) | trim }}, {{ expr(r) | trim }})
+{% elif e.op in ["eq", "ne"] %}
+{{ operand(l, "member") | trim }}{{ "?->" if l.type.optional else "->" }}id {{ "===" if e.op == "eq" else "!==" }} {{ operand(r, "member") | trim }}{{ "?->" if r.type.optional else "->" }}id
+{% elif e.op == "in" %}
+in_array({{ expr(l) | trim }}, {{ expr(r) | trim }}, true)
+{% endif %}
+{% endmacro %}
+
+{% macro call(e) %}
+{% set a = e.args %}
+{% set builtins = {"lower": "Rt\\lower", "upper": "Rt\\upper", "trim": "Rt\\trim_space", "contains": "str_contains", "starts_with": "str_starts_with", "ends_with": "str_ends_with", "now": "Rt\\now", "today": "Rt\\today", "abs": "abs", "round": "Rt\\round_int", "min": "min", "max": "max"} %}
+{% if e.function == "len" %}
+{{ "count" if a[0].type.name == "list" else "Rt\\len" }}({{ expr(a[0]) | trim }})
+{% else %}
+{{ builtins[e.function] }}({% for arg in a %}{{ expr(arg) | trim }}{{ ", " if not loop.last }}{% endfor %})
+{% endif %}
+{% endmacro %}
+
+{# A value as it is stored: booleans as 0 or 1. #}
+{% macro stored(e, t) %}
+{% if t.name == "bool" %}Rt\sql_bool({{ expr(e) | trim }}){% else %}{{ expr(e) | trim }}{% endif %}
+{% endmacro %}

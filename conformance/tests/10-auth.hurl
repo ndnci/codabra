@@ -53,14 +53,13 @@ jsonpath "$.error.fields.password[0]" == "must be at least 8 characters long"
 jsonpath "$.error.fields.nickname" count == 1
 jsonpath "$.error.fields.nickname[0]" == "is not allowed"
 
+# The error body is written byte for byte alike by every target: code, message, then the fields
+# in byte order of their names.
 POST {{base}}/api/auth/register
 {}
 HTTP 422
 [Asserts]
-jsonpath "$.error.fields.email" count == 1
-jsonpath "$.error.fields.email[0]" == "is required"
-jsonpath "$.error.fields.password" count == 1
-jsonpath "$.error.fields.password[0]" == "is required"
+body == "{\"error\":{\"code\":\"validation_failed\",\"message\":\"The request is invalid.\",\"fields\":{\"email\":[\"is required\"],\"password\":[\"is required\"]}}}"
 
 POST {{base}}/api/auth/login
 {"email": "{{email}}", "password": "wrong password"}

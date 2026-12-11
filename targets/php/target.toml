@@ -1,0 +1,185 @@
+# The PHP target: an HTTP API in plain PHP (no framework, no dependency), served by FrankenPHP,
+# with SQLite through PDO and Argon2id from password_hash.
+[pack]
+name = "php"
+title = "PHP"
+description = "HTTP API in plain PHP with SQLite, served by FrankenPHP"
+revision = 1
+ir_version = 1
+default_port = 8080
+databases = ["sqlite"]
+
+[versions]
+php = "8.6"
+frankenphp = "1.14"
+
+[naming]
+initialisms = []
+# Variables cannot clash with PHP keywords; these are the names the generated code uses itself.
+reserved = [
+  "this", "c", "f", "req", "record", "records", "result", "row", "rows", "names", "where", "created", "updated",
+  "visible", "account", "token", "identifier", "password", "found", "taken", "values", "error", "statement",
+]
+
+[types.php]
+string = "string"
+text = "string"
+int = "int"
+float = "float"
+bool = "bool"
+uuid = "string"
+date = "string"
+datetime = "string"
+password = "string"
+enum = "string"
+model = "{name}"
+list = "array"
+null = "null"
+"?" = "?{inner}"
+"list?" = "?array"
+
+# Initial values of record fields and of results a function falls through without.
+[types.php_zero]
+string = "''"
+text = "''"
+int = "0"
+float = "0.0"
+bool = "false"
+uuid = "''"
+date = "''"
+datetime = "''"
+password = "''"
+enum = "''"
+model = "null"
+list = "[]"
+null = "null"
+"?" = "null"
+
+[types.sql]
+string = "TEXT"
+text = "TEXT"
+int = "INTEGER"
+float = "REAL"
+bool = "INTEGER"
+uuid = "TEXT"
+date = "TEXT"
+datetime = "TEXT"
+password = "TEXT"
+enum = "TEXT"
+"?" = "{inner}"
+
+[capabilities]
+types = ["string", "text", "int", "float", "bool", "uuid", "date", "datetime", "password", "enum", "list"]
+relations = ["belongs_to", "has_many"]
+actions = ["list", "get", "create", "update", "delete", "run", "account"]
+account = ["register", "login", "logout", "me"]
+steps = ["let", "find", "list", "create", "update", "delete", "if", "call", "fail", "return"]
+operators = ["coalesce", "or", "and", "eq", "ne", "lt", "le", "gt", "ge", "in", "add", "sub", "mul", "div", "rem", "not", "neg"]
+builtins = ["len", "lower", "upper", "trim", "contains", "starts_with", "ends_with", "now", "today", "abs", "min", "max", "round"]
+rules = ["not_blank", "email", "url", "min_length", "max_length", "min", "max", "pattern"]
+auth = true
+policies = true
+events = true
+views = false
+
+[commands]
+dev = "php bin/migrate.php && php -S localhost:8080 public/index.php"
+test = "find bin public src -name '*.php' -exec php -l {} ;"
+
+# How the conformance suite checks the generated code with the language's own tools.
+[check]
+image = "ghcr.io/phpstan/phpstan:2-php8.6"
+command = "phpstan analyse --level 8 --no-progress --memory-limit 1G bin public src"
+
+[[files]]
+source = "Dockerfile.j2"
+path = "Dockerfile"
+
+[[files]]
+source = "gitignore"
+path = ".gitignore"
+
+[[files]]
+source = "dockerignore"
+path = ".dockerignore"
+
+[[files]]
+source = "public/index.php"
+path = "public/index.php"
+
+[[files]]
+source = "bin/migrate.php"
+path = "bin/migrate.php"
+
+[[files]]
+source = "src/bootstrap.php"
+path = "src/bootstrap.php"
+
+[[files]]
+source = "src/Rt/functions.php"
+path = "src/Rt/functions.php"
+
+[[files]]
+source = "src/Rt/HttpError.php"
+path = "src/Rt/HttpError.php"
+
+[[files]]
+source = "src/Rt/Fields.php"
+path = "src/Rt/Fields.php"
+
+[[files]]
+source = "src/Rt/Messages.php.j2"
+path = "src/Rt/Messages.php"
+
+[[files]]
+source = "src/Rt/Value.php"
+path = "src/Rt/Value.php"
+
+[[files]]
+source = "src/Rt/Body.php"
+path = "src/Rt/Body.php"
+
+[[files]]
+source = "src/Rt/Request.php"
+path = "src/Rt/Request.php"
+
+[[files]]
+source = "src/Rt/Rule.php"
+path = "src/Rt/Rule.php"
+
+[[files]]
+source = "src/Rt/Where.php"
+path = "src/Rt/Where.php"
+
+[[files]]
+source = "src/App.php.j2"
+path = "src/App.php"
+
+[[files]]
+source = "src/Ctx.php.j2"
+path = "src/Ctx.php"
+
+[[files]]
+source = "src/Model/model.php.j2"
+path = "src/Model/{{ model.name }}.php"
+each = "models"
+
+[[files]]
+source = "src/Enums.php.j2"
+path = "src/Enums.php"
+when = "app.enums"
+
+[[files]]
+source = "src/Auth.php.j2"
+path = "src/Auth.php"
+when = "app.auth"
+
+[[files]]
+source = "src/Functions.php.j2"
+path = "src/Functions.php"
+when = "app.functions or (app.endpoints | selectattr('action.kind', 'eq', 'run') | list)"
+
+[[files]]
+source = "src/Policies.php.j2"
+path = "src/Policies.php"
+when = "app.policies"

@@ -74,5 +74,11 @@
     "valeur",
     "vérifier"
   ],
-  "ignorePaths": ["cspell.json", "pnpm-lock.yaml", "**/CHANGELOG.md", "crates/*/tests/snapshots/*.snap"]
+  "ignorePaths": [
+    "cspell.json",
+    "pnpm-lock.yaml",
+    "**/package-lock.json.j2",
+    "**/CHANGELOG.md",
+    "crates/*/tests/snapshots/*.snap"
+  ]
 }

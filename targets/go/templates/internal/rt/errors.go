@@ -83,11 +83,15 @@ func WriteError(w http.ResponseWriter, err error) {
 		slog.Error("request failed", "error", err)
 		failure = InternalError()
 	}
-	body := map[string]any{"code": failure.Code, "message": failure.Message}
+	var body Object
+	body.Field("code", failure.Code)
+	body.Field("message", failure.Message)
 	if failure.Fields != nil && !failure.Fields.Empty() {
-		body["fields"] = failure.Fields.messages
+		body.Field("fields", failure.Fields.messages)
 	}
-	WriteJSON(w, failure.Status, map[string]any{"error": body})
+	var envelope Object
+	envelope.Field("error", json.RawMessage(body.Bytes()))
+	WriteJSON(w, failure.Status, json.RawMessage(envelope.Bytes()))
 }
 
 // WriteJSON answers with a JSON body, or with no body when value is nil.

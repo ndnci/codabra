@@ -1,0 +1,194 @@
+# The Node.js target: an HTTP API in TypeScript on Express, run by Node.js without a build step
+# (type stripping), with SQLite through the built-in node:sqlite module and Argon2id from
+# node:crypto. Its only runtime dependency is Express.
+[pack]
+name = "node"
+title = "Node.js"
+description = "HTTP API in TypeScript with Express and SQLite"
+revision = 1
+ir_version = 1
+default_port = 3000
+databases = ["sqlite"]
+
+# Pinned versions; package-lock.json pins the whole dependency tree.
+[versions]
+node = "26"
+express = "5.3.0"
+typescript = "7.0.2"
+"@types/express" = "5.0.6"
+"@types/node" = "26.6.12"
+
+[naming]
+initialisms = []
+# JavaScript and TypeScript reserved words, then the names the generated code uses itself.
+reserved = [
+  "abstract", "arguments", "as", "async", "await", "boolean", "break", "case", "catch", "class", "const", "continue",
+  "debugger", "declare", "default", "delete", "do", "else", "enum", "eval", "export", "extends", "false", "finally",
+  "for", "from", "function", "get", "if", "implements", "import", "in", "infer", "instanceof", "interface", "is",
+  "keyof", "let", "module", "namespace", "never", "new", "null", "number", "object", "of", "package", "private",
+  "protected", "public", "readonly", "require", "return", "set", "static", "string", "super", "switch", "symbol",
+  "this", "throw", "true", "try", "type", "typeof", "undefined", "unique", "unknown", "var", "void", "while", "with",
+  "yield",
+  "c", "f", "req", "record", "records", "result", "rt", "app", "db", "row", "rows", "names", "where", "created",
+  "updated", "visible", "account", "token", "identifier", "password", "found", "taken", "values",
+]
+
+[types.ts]
+string = "string"
+text = "string"
+int = "number"
+float = "number"
+bool = "boolean"
+uuid = "string"
+date = "string"
+datetime = "string"
+password = "string"
+enum = "{name}"
+model = "{name}"
+list = "{item}[]"
+null = "null"
+"?" = "{inner} | null"
+
+# Initial values of record fields and of results a function falls through without.
+[types.ts_zero]
+string = '""'
+text = '""'
+int = "0"
+float = "0"
+bool = "false"
+uuid = '""'
+date = '""'
+datetime = '""'
+password = '""'
+enum = '"" as {name}'
+model = "null!"
+list = "[]"
+null = "null"
+"?" = "null"
+
+[types.sql]
+string = "TEXT"
+text = "TEXT"
+int = "INTEGER"
+float = "REAL"
+bool = "INTEGER"
+uuid = "TEXT"
+date = "TEXT"
+datetime = "TEXT"
+password = "TEXT"
+enum = "TEXT"
+"?" = "{inner}"
+
+[capabilities]
+types = ["string", "text", "int", "float", "bool", "uuid", "date", "datetime", "password", "enum", "list"]
+relations = ["belongs_to", "has_many"]
+actions = ["list", "get", "create", "update", "delete", "run", "account"]
+account = ["register", "login", "logout", "me"]
+steps = ["let", "find", "list", "create", "update", "delete", "if", "call", "fail", "return"]
+operators = ["coalesce", "or", "and", "eq", "ne", "lt", "le", "gt", "ge", "in", "add", "sub", "mul", "div", "rem", "not", "neg"]
+builtins = ["len", "lower", "upper", "trim", "contains", "starts_with", "ends_with", "now", "today", "abs", "min", "max", "round"]
+rules = ["not_blank", "email", "url", "min_length", "max_length", "min", "max", "pattern"]
+auth = true
+policies = true
+events = true
+views = false
+
+[commands]
+install = "npm ci"
+dev = "npm run dev"
+build = "npm run check"
+test = "npm run check"
+
+# How the conformance suite checks the generated code with the language's own tools.
+[check]
+image = "node:26-alpine"
+command = "npm ci --no-audit --no-fund --no-update-notifier --loglevel=error && npx tsc"
+
+[[files]]
+source = "package.json.j2"
+path = "package.json"
+
+[[files]]
+source = "package-lock.json.j2"
+path = "package-lock.json"
+
+[[files]]
+source = "tsconfig.json"
+path = "tsconfig.json"
+
+[[files]]
+source = "Dockerfile.j2"
+path = "Dockerfile"
+
+[[files]]
+source = "gitignore"
+path = ".gitignore"
+
+[[files]]
+source = "dockerignore"
+path = ".dockerignore"
+
+[[files]]
+source = "src/main.ts.j2"
+path = "src/main.ts"
+
+[[files]]
+source = "src/rt/index.ts"
+path = "src/rt/index.ts"
+
+[[files]]
+source = "src/rt/errors.ts"
+path = "src/rt/errors.ts"
+
+[[files]]
+source = "src/rt/messages.ts.j2"
+path = "src/rt/messages.ts"
+
+[[files]]
+source = "src/rt/body.ts"
+path = "src/rt/body.ts"
+
+[[files]]
+source = "src/rt/values.ts"
+path = "src/rt/values.ts"
+
+[[files]]
+source = "src/rt/rules.ts"
+path = "src/rt/rules.ts"
+
+[[files]]
+source = "src/rt/db.ts"
+path = "src/rt/db.ts"
+
+[[files]]
+source = "src/rt/auth.ts"
+path = "src/rt/auth.ts"
+
+[[files]]
+source = "src/app/app.ts.j2"
+path = "src/app/app.ts"
+
+[[files]]
+source = "src/app/model.ts.j2"
+path = "src/app/{{ model.name | kebab }}.ts"
+each = "models"
+
+[[files]]
+source = "src/app/enums.ts.j2"
+path = "src/app/enums.ts"
+when = "app.enums"
+
+[[files]]
+source = "src/app/auth.ts.j2"
+path = "src/app/auth.ts"
+when = "app.auth"
+
+[[files]]
+source = "src/app/functions.ts.j2"
+path = "src/app/functions.ts"
+when = "app.functions or (app.endpoints | selectattr('action.kind', 'eq', 'run') | list)"
+
+[[files]]
+source = "src/app/policies.ts.j2"
+path = "src/app/policies.ts"
+when = "app.policies"

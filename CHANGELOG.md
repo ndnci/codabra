@@ -32,6 +32,13 @@ This file is managed with
 - Add the `go` target: a complete `net/http` API on SQLite (pure Go driver) with
   validation, Argon2id authentication, policies, functions, events and a
   `Dockerfile`, formatted as `gofmt` does.
+- Add the `node` target: an Express 5 API in TypeScript run directly by Node.js
+  26, on `node:sqlite`, checked with `tsc`.
+- Add the `php` target: a PHP 8.6 API served by FrankenPHP, on PDO SQLite,
+  without dependencies, checked with PHPStan at level 8.
+- Error bodies list `code`, `message` and `fields` in that order, with the
+  fields sorted by name, in every target.
+- Add the `squote` template filter.
 - Add the conformance suite (`conformance/`): one application and HTTP tests
   that every target must pass in Docker, run by CI.
 - Narrow optional values through `and`, `or` and `not` in conditions.
