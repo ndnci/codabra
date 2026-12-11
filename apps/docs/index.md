@@ -9,13 +9,16 @@ hero:
   image:
     src: /logo.png
     alt: Codabra
-  actions:
-    - theme: brand
-      text: Get Started
-      link: /getting-started/installation
-    - theme: alt
-      text: View on GitHub
-      link: https://github.com/ndnci/codabra
+
+heroActions:
+  - theme: brand
+    text: Get started
+    link: /getting-started/installation
+    icon: rocket
+  - theme: alt
+    text: View on GitHub
+    link: https://github.com/ndnci/codabra
+    icon: github
 
 features:
   - icon:
