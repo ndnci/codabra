@@ -126,7 +126,8 @@ impl Document {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TargetSpec {
-    /// The target pack: `nextjs`, `node`, `php`, `go` or `symfony`. Defaults to the name.
+    /// The target pack: a built-in one (`codabra targets` lists them) or one of the project's
+    /// own, in `.codabra/targets/<name>/`. Defaults to the name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
     /// Output directory, relative to the project. Defaults to `apps/<name>`.

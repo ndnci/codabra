@@ -3,7 +3,15 @@
 //! Requests and responses use JSON (`application/json; charset=utf-8`). A record is a JSON
 //! object with its readable fields (see [`crate::Visibility`]) under their configured names; a
 //! belongs-to relation is the id of the related record; has-many and many-to-many relations are
-//! not included. An optional field without a value is `null`.
+//! not included. An optional field without a value is `null`. A `datetime` is written in UTC
+//! with milliseconds (`2025-01-31T12:00:00.000Z`, see [`DATETIME_FORMAT`]); a `date` as
+//! `YYYY-MM-DD`. A `list` endpoint returns records in the order they were created.
+//!
+//! In a request body, a field sent as `null` is accepted only when the model field (or the
+//! parameter) is optional; otherwise it fails with [`REQUIRED`]. Identifiers in paths, queries
+//! and bodies are accepted in any letter case and stored in lowercase. Deleting a record also
+//! deletes the records whose required belongs-to field points at it, and clears the optional
+//! ones; these cascades do not run event handlers.
 //!
 //! | Action   | Success                    | Missing record |
 //! | -------- | -------------------------- | -------------- |
@@ -21,7 +29,8 @@
 //! 4. missing record: 404 `not_found`;
 //! 5. policy denial: 403 `forbidden`;
 //! 6. validation of query and body: 422 `validation_failed`, with every failing field;
-//! 7. unique constraint violation: 409 `conflict`, naming the field.
+//! 7. unique constraint violation: 409 `conflict`, with [`TAKEN`] for each field whose value is
+//!    already used by another record.
 //!
 //! Unexpected failures answer 500 `internal_error` without details.
 
@@ -50,6 +59,12 @@ pub const INTERNAL_ERROR: ErrorKind = ErrorKind { status: 500, code: "internal_e
 pub const REQUIRED: &str = "is required";
 /// Message of a field the endpoint does not accept.
 pub const UNKNOWN_FIELD: &str = "is not allowed";
+/// Message of a unique field whose value another record already has.
+pub const TAKEN: &str = "is already taken";
+
+/// `datetime` values in JSON and in storage, as a `strftime` pattern: always UTC, always three
+/// fractional digits, so that values sort as text and every target prints the same string.
+pub const DATETIME_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.3fZ";
 
 /// Message of a value of the wrong JSON type.
 pub fn type_message(expected: &crate::Type) -> String {

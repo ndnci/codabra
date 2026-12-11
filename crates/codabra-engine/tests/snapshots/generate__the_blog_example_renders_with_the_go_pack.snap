@@ -1,0 +1,27 @@
+---
+source: crates/codabra-engine/tests/generate.rs
+expression: files
+---
+[
+  "go.mod",
+  "go.sum",
+  "main.go",
+  "Dockerfile",
+  ".gitignore",
+  ".dockerignore",
+  "internal/rt/errors.go",
+  "internal/rt/messages.go",
+  "internal/rt/body.go",
+  "internal/rt/values.go",
+  "internal/rt/rules.go",
+  "internal/rt/db.go",
+  "internal/rt/auth.go",
+  "internal/app/app.go",
+  "internal/app/post.go",
+  "internal/app/account.go",
+  "internal/app/comment.go",
+  "internal/app/enums.go",
+  "internal/app/auth.go",
+  "internal/app/functions.go",
+  "internal/app/policies.go"
+]

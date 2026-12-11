@@ -1,0 +1,224 @@
+{#
+  Go expressions. Every macro returns Go code with surrounding white space: callers trim it.
+
+  Representation: a scalar is its Go type, an optional scalar a pointer, a record (optional or
+  not) a *Model, a list a slice. A variable narrowed to non-null by a condition is dereferenced.
+
+  Spacing follows gofmt (go/printer: cutoff, walkBinary, diffPrec): whether an operator gets
+  blanks depends on the operators around it and on the depth of the expression, which grows in
+  the arguments of calls with several arguments. Every macro takes that depth.
+#}
+
+{# Go precedence of the operators rendered infix. "unary" stands for a prefix operator or a
+   method receiver. #}
+{% set gop = {"or": 1, "and": 2, "eq": 3, "ne": 3, "lt": 3, "le": 3, "gt": 3, "ge": 3, "add": 4, "sub": 4, "mul": 5, "div": 5, "rem": 5, "unary": 8} %}
+{% set symbols = {"or": "||", "and": "&&", "eq": "==", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">=", "add": "+", "sub": "-", "mul": "*", "div": "/", "rem": "%"} %}
+
+{# Whether e renders as a Go binary expression (not as a call). #}
+{% macro infix(e) %}
+{% if e.kind != "binary" %}
+{% elif e.op in ["and", "or", "add", "sub", "mul", "div", "rem"] %}1
+{% elif e.op in ["lt", "le", "gt", "ge"] and e.left.type.name != "datetime" %}1
+{% elif e.op in ["eq", "ne"] and ((e.right.kind == "literal" and e.right.literal == "null") or (e.left.kind == "literal" and e.left.literal == "null")) %}1
+{% elif e.op in ["eq", "ne"] and e.left.type.name not in ["model", "datetime"] and not e.left.type.optional and not e.right.type.optional %}1
+{% endif %}
+{% endmacro %}
+
+{# Whether the operand e of an operator with precedence `outer` is parenthesized. #}
+{% macro parens(e, outer, right) %}
+{% if infix(e) | trim %}{% set own = gop[e.op] %}{% if own < outer or (right and own == outer) %}1{% endif %}{% endif %}
+{% endmacro %}
+
+{# Whether an int operand is converted with float64(...) next to a float. #}
+{% macro converted(e, float) %}
+{% if float and e.type.name == "int" and e.kind != "literal" %}1{% endif %}
+{% endmacro %}
+
+{# Whether e renders as a Go unary expression, and with which operator. #}
+{% macro unary_op(e) %}
+{% if e.kind == "unary" %}{{ "!" if e.op == "not" else "-" }}
+{% elif e.kind == "literal" and e.literal in ["int", "float"] and e.value < 0 %}-
+{% elif e.kind == "binary" and not (infix(e) | trim) and ((e.op == "ne" and not (e.left.kind == "literal" or e.right.kind == "literal")) or (e.op in ["le", "ge"] and e.left.type.name == "datetime")) %}!
+{% endif %}
+{% endmacro %}
+
+{# Whether e renders as *name: a narrowed variable. #}
+{% macro star(e) %}
+{% if e.kind == "var" and e.narrowed and e.type.name not in ["model", "list"] %}1{% endif %}
+{% endmacro %}
+
+{# "<has4><has5><problem>" of go/printer's walkBinary for the binary expression e. #}
+{% macro walk(e, float) %}
+{% set p = gop[e.op] %}
+{% set ns = namespace(h4=(p == 4), h5=(p == 5), problem=0) %}
+{% set l = e.left %}
+{% set r = e.right %}
+{% if (infix(l) | trim) and not (converted(l, float) | trim) and gop[l.op] >= p %}
+{% set w = walk(l, child_float(l)) | trim %}
+{% set ns.h4 = ns.h4 or w[0] == "1" %}
+{% set ns.h5 = ns.h5 or w[1] == "1" %}
+{% set ns.problem = [ns.problem, w[2] | int] | max %}
+{% endif %}
+{% if (infix(r) | trim) and not (converted(r, float) | trim) and gop[r.op] > p %}
+{% set w = walk(r, child_float(r)) | trim %}
+{% set ns.h4 = ns.h4 or w[0] == "1" %}
+{% set ns.h5 = ns.h5 or w[1] == "1" %}
+{% set ns.problem = [ns.problem, w[2] | int] | max %}
+{% elif (star(r) | trim) and e.op == "div" %}
+{% set ns.problem = 5 %}
+{% elif (unary_op(r) | trim) == "-" and e.op == "sub" %}
+{% set ns.problem = [ns.problem, 4] | max %}
+{% endif %}
+{{ "1" if ns.h4 else "0" }}{{ "1" if ns.h5 else "0" }}{{ ns.problem }}
+{% endmacro %}
+
+{# Whether the operands of the binary expression e are floats (ints are then converted). #}
+{% macro child_float(e) %}
+{% if e.kind == "binary" and (e.left.type.name == "float" or e.right.type.name == "float") %}1{% endif %}
+{% endmacro %}
+
+{% macro expr(e, depth=1) %}
+{% if e.kind == "literal" %}
+{% if e.literal == "null" %}nil{% elif e.literal == "string" %}{{ e.value | quote }}{% elif e.literal == "bool" %}{{ "true" if e.value else "false" }}{% else %}{{ e.value }}{% endif %}
+{% elif e.kind == "var" %}
+{% set name = "c.user" if e.binding == "user" else e.local %}
+{% if star(e) | trim %}*{{ name }}{% else %}{{ name }}{% endif %}
+{% elif e.kind == "member" %}
+{{ member(e, depth) }}
+{% elif e.kind == "unary" %}
+{{ "!" if e.op == "not" else "-" }}{{ operand(e.operand, gop.unary, false, depth) | trim }}
+{% elif e.kind == "binary" %}
+{{ binary(e, depth) }}
+{% elif e.kind == "call" %}
+{{ call(e, depth) }}
+{% elif e.kind == "list" %}
+[]{{ e.type.item | type("go") }}{{ "{" }}{% for item in e.items %}{{ value(item, e.type.item, 1) | trim }}{{ ", " if not loop.last }}{% endfor %}{{ "}" }}
+{% endif %}
+{% endmacro %}
+
+{# A field of a record; null-safe when the record may be nil. #}
+{% macro member(e, depth) %}
+{% set field = e.field | pascal %}
+{% if e.object.type.optional %}
+rt.{{ "GetOpt" if e.field_optional else "Get" }}({{ expr(e.object, depth + 1) | trim }}, func(r *{{ e.model }}) {{ e.field_type | type("go") }} { return r.{{ field }} })
+{% else %}
+{{ operand(e.object, gop.unary, false, depth) | trim }}.{{ field }}
+{% endif %}
+{% endmacro %}
+
+{# An operand at `depth` of an operator with precedence `outer`: parenthesized when it binds
+   less tightly, or as tightly on the right of a left-associative operator. Inside
+   parentheses, gofmt lowers the depth by one. #}
+{% macro operand(e, outer, right, depth) %}
+{% if parens(e, outer, right) | trim %}({{ expr(e, [depth - 1, 1] | max) | trim }}){% else %}{{ expr(e, depth) | trim }}{% endif %}
+{% endmacro %}
+
+{# A number, converted to float64 when the other side of the operation is a float. #}
+{% macro numeric(e, float, outer, right, depth) %}
+{% if converted(e, float) | trim %}float64({{ expr(e, depth) | trim }}){% else %}{{ operand(e, outer, right, depth) | trim }}{% endif %}
+{% endmacro %}
+
+{# A value of an optional type, as a pointer. #}
+{% macro pointer(e, depth) %}
+{% if e.type.optional %}{{ expr(e, depth) | trim }}{% else %}rt.Ptr[{{ e.type | type("go") }}]({{ expr(e, depth) | trim }}){% endif %}
+{% endmacro %}
+
+{# e converted to the Go representation of the type t (an assignment, an argument, a return). #}
+{% macro value(e, t, depth=1) %}
+{% if e.kind == "literal" and e.literal == "null" %}
+{{ t | type("go_zero") }}
+{% elif t.optional and not e.type.optional and t.name not in ["model", "list"] %}
+{% set inner = t | nonnull %}
+rt.Ptr[{{ inner | type("go") }}]({% if inner.name == "float" and e.type.name == "int" %}{{ numeric(e, true, 0, false, depth) | trim }}{% else %}{{ expr(e, depth) | trim }}{% endif %})
+{% elif t.name == "float" and e.type.name == "int" %}
+{{ numeric(e, true, 0, false, depth) | trim }}
+{% elif t.name == "int" and e.kind == "literal" and not t.optional %}
+int64({{ e.value }})
+{% elif t.name == "float" and e.kind == "literal" and not t.optional %}
+float64({{ e.value }})
+{% else %}
+{{ expr(e, depth) | trim }}
+{% endif %}
+{% endmacro %}
+
+{# A value as it is stored: instants as text. #}
+{% macro stored(e, t, depth=1) %}
+{% if t.name == "datetime" %}
+rt.{{ "OptTimeValue" if t.optional else "TimeValue" }}({{ value(e, t, depth) | trim }})
+{% else %}
+{{ value(e, t, depth) | trim }}
+{% endif %}
+{% endmacro %}
+
+{% macro binary(e, depth) %}
+{% set l = e.left %}
+{% set r = e.right %}
+{% set float = (child_float(e) | trim) == "1" %}
+{% if infix(e) | trim %}
+{% set w = walk(e, float) | trim %}
+{% set problem = w[2] | int %}
+{% if problem > 0 %}
+{% set cutoff = problem + 1 %}
+{% elif w[0] == "1" and w[1] == "1" %}
+{% set cutoff = 5 if depth == 1 else 4 %}
+{% else %}
+{% set cutoff = 6 if depth == 1 else 4 %}
+{% endif %}
+{% set blank = " " if gop[e.op] < cutoff else "" %}
+{% set same = (infix(l) | trim) and not (parens(l, gop[e.op], false) | trim) and not (converted(l, float) | trim) and gop[l.op] == gop[e.op] %}
+{% set left_depth = depth if same else depth + 1 %}
+{% if e.op in ["eq", "ne"] and r.kind == "literal" and r.literal == "null" %}
+{{ operand(l, gop[e.op], false, left_depth) | trim }}{{ blank }}{{ symbols[e.op] }}{{ blank }}nil
+{% elif e.op in ["eq", "ne"] and l.kind == "literal" and l.literal == "null" %}
+nil{{ blank }}{{ symbols[e.op] }}{{ blank }}{{ operand(r, gop[e.op], true, depth + 1) | trim }}
+{% else %}
+{{ numeric(l, float, gop[e.op], false, left_depth) | trim }}{{ blank }}{{ symbols[e.op] }}{{ blank }}{{ numeric(r, float, gop[e.op], true, depth + 1) | trim }}
+{% endif %}
+{% elif e.op in ["eq", "ne"] %}
+{{ equality(e, depth) }}
+{% elif e.op in ["lt", "le", "gt", "ge"] %}
+{% set method = {"lt": "Before", "le": "After", "gt": "After", "ge": "Before"}[e.op] %}
+{{ "!" if e.op in ["le", "ge"] }}{{ operand(l, gop.unary, false, depth) | trim }}.{{ method }}({{ expr(r, depth) | trim }})
+{% elif e.op == "in" and r.kind == "list" %}
+{% set inner = depth + 1 if r.items else depth %}
+rt.In({{ expr(l, inner) | trim }}{% for item in r.items %}, {{ value(item, l.type, inner) | trim }}{% endfor %})
+{% elif e.op == "in" %}
+rt.In({{ expr(l, depth + 1) | trim }}, {{ expr(r, depth + 1) | trim }}...)
+{% elif e.op == "coalesce" %}
+rt.{{ "OrOpt" if r.type.optional or r.type.name in ["model", "list"] else "Or" }}({{ expr(l, depth + 1) | trim }}, {{ expr(r, depth + 1) | trim }})
+{% endif %}
+{% endmacro %}
+
+{# == and != that are not plain Go comparisons: records compare by id, optional values with
+   rt.Eq (null is equal only to null), instants with Equal. #}
+{% macro equality(e, depth) %}
+{% set l = e.left %}
+{% set r = e.right %}
+{% set negate = "!" if e.op == "ne" else "" %}
+{% if l.type.name == "model" %}
+{{ negate }}rt.Eq(rt.Get({{ expr(l, depth + 2) | trim }}, func(r *{{ l.type.model }}) string { return r.ID }), rt.Get({{ expr(r, depth + 2) | trim }}, func(r *{{ r.type.model }}) string { return r.ID }))
+{% elif l.type.optional or r.type.optional %}
+{{ negate }}rt.{{ "EqTime" if l.type.name == "datetime" else "Eq" }}({{ pointer(l, depth + 1) | trim }}, {{ pointer(r, depth + 1) | trim }})
+{% else %}
+{{ negate }}{{ operand(l, gop.unary, false, depth) | trim }}.Equal({{ expr(r, depth) | trim }})
+{% endif %}
+{% endmacro %}
+
+{% macro call(e, depth) %}
+{% set a = e.args %}
+{% set inner = depth + 1 if a | length > 1 else depth %}
+{% if e.function == "len" %}
+rt.{{ "Count" if a[0].type.name == "list" else "Len" }}({{ expr(a[0], inner) | trim }})
+{% elif e.function in ["lower", "upper", "trim", "abs", "round"] %}
+rt.{{ e.function | pascal }}({{ expr(a[0], inner) | trim }})
+{% elif e.function in ["contains", "starts_with", "ends_with"] %}
+rt.{{ e.function | pascal }}({{ expr(a[0], inner) | trim }}, {{ expr(a[1], inner) | trim }})
+{% elif e.function == "now" %}
+rt.Now()
+{% elif e.function == "today" %}
+rt.Today()
+{% elif e.function in ["min", "max"] %}
+{% set float = e.type.name == "float" %}
+{{ e.function }}({{ numeric(a[0], float, 0, false, inner) | trim }}, {{ numeric(a[1], float, 0, false, inner) | trim }})
+{% endif %}
+{% endmacro %}

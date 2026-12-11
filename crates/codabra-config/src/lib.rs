@@ -22,8 +22,5 @@ pub fn portable(path: &std::path::Path) -> String {
     if std::path::MAIN_SEPARATOR == '\\' { text.replace('\\', "/") } else { text.into_owned() }
 }
 
-/// Targets Codabra can generate. Target packs will provide this list.
-pub const KNOWN_TARGETS: [&str; 5] = ["nextjs", "node", "php", "go", "symfony"];
-
 /// Built-in feature kits.
 pub const KNOWN_FEATURES: [&str; 3] = ["auth", "admin", "comments"];

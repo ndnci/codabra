@@ -1,0 +1,183 @@
+# The Go target: an HTTP API on the standard library's net/http, with SQLite through the pure
+# Go driver modernc.org/sqlite (no cgo: the server builds to one static binary).
+
+[pack]
+name = "go"
+title = "Go"
+description = "HTTP API with net/http and SQLite"
+revision = 1
+ir_version = 1
+default_port = 8080
+databases = ["sqlite"]
+
+# Pinned versions; the module versions themselves are in templates/go.mod.j2 and go.sum.
+[versions]
+go = "1.27"
+alpine = "3.25"
+"golang.org/x/crypto" = "v0.61.0"
+"modernc.org/sqlite" = "v1.64.0"
+
+[naming]
+initialisms = ["id", "ids", "api", "url", "uri", "uuid", "json", "http", "https", "html", "sql", "ip", "db"]
+# Go keywords and predeclared names, then the names the generated code uses itself.
+reserved = [
+  "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for", "func", "go", "goto",
+  "if", "import", "interface", "map", "package", "range", "return", "select", "struct", "switch", "type", "var",
+  "any", "append", "bool", "cap", "clear", "close", "copy", "delete", "error", "false", "float64", "int64", "iota",
+  "len", "make", "max", "min", "new", "nil", "panic", "print", "println", "recover", "string", "true",
+  "c", "f", "err", "req", "record", "records", "result", "rt", "app", "ctx", "names", "where", "created", "updated",
+  "visible", "account", "token", "identifier", "password", "found", "taken",
+]
+
+[types.go]
+string = "string"
+text = "string"
+int = "int64"
+float = "float64"
+bool = "bool"
+uuid = "string"
+date = "string"
+datetime = "rt.Time"
+password = "string"
+enum = "string"
+model = "*{name}"
+list = "[]{item}"
+null = "any"
+"?" = "*{inner}"
+"model?" = "{inner}"
+"list?" = "{inner}"
+
+[types.go_zero]
+string = '""'
+text = '""'
+int = "0"
+float = "0"
+bool = "false"
+uuid = '""'
+date = '""'
+datetime = "rt.Time{}"
+password = '""'
+enum = '""'
+model = "nil"
+list = "nil"
+null = "nil"
+"?" = "nil"
+
+[types.sql]
+string = "TEXT"
+text = "TEXT"
+int = "INTEGER"
+float = "REAL"
+bool = "INTEGER"
+uuid = "TEXT"
+date = "TEXT"
+datetime = "TEXT"
+password = "TEXT"
+enum = "TEXT"
+"?" = "{inner}"
+
+[capabilities]
+types = ["string", "text", "int", "float", "bool", "uuid", "date", "datetime", "password", "enum", "list"]
+relations = ["belongs_to", "has_many"]
+actions = ["list", "get", "create", "update", "delete", "run", "account"]
+account = ["register", "login", "logout", "me"]
+steps = ["let", "find", "list", "create", "update", "delete", "if", "call", "fail", "return"]
+operators = ["coalesce", "or", "and", "eq", "ne", "lt", "le", "gt", "ge", "in", "add", "sub", "mul", "div", "rem", "not", "neg"]
+builtins = ["len", "lower", "upper", "trim", "contains", "starts_with", "ends_with", "now", "today", "abs", "min", "max", "round"]
+rules = ["not_blank", "email", "url", "min_length", "max_length", "min", "max", "pattern"]
+auth = true
+policies = true
+events = true
+views = false
+
+[commands]
+install = "go mod download"
+dev = "go run ."
+build = "go build -o bin/server ."
+test = "go vet ./..."
+
+# How the conformance suite checks the generated code with the language's own tools.
+[check]
+image = "golang:1.27-alpine"
+command = 'test -z "$(gofmt -l .)" && go vet ./...'
+
+[[files]]
+source = "go.mod.j2"
+path = "go.mod"
+
+[[files]]
+source = "go.sum"
+path = "go.sum"
+
+[[files]]
+source = "main.go.j2"
+path = "main.go"
+
+[[files]]
+source = "Dockerfile.j2"
+path = "Dockerfile"
+
+[[files]]
+source = "gitignore"
+path = ".gitignore"
+
+[[files]]
+source = "dockerignore"
+path = ".dockerignore"
+
+[[files]]
+source = "internal/rt/errors.go"
+path = "internal/rt/errors.go"
+
+[[files]]
+source = "internal/rt/messages.go.j2"
+path = "internal/rt/messages.go"
+
+[[files]]
+source = "internal/rt/body.go"
+path = "internal/rt/body.go"
+
+[[files]]
+source = "internal/rt/values.go"
+path = "internal/rt/values.go"
+
+[[files]]
+source = "internal/rt/rules.go"
+path = "internal/rt/rules.go"
+
+[[files]]
+source = "internal/rt/db.go"
+path = "internal/rt/db.go"
+
+[[files]]
+source = "internal/rt/auth.go"
+path = "internal/rt/auth.go"
+
+[[files]]
+source = "internal/app/app.go.j2"
+path = "internal/app/app.go"
+
+[[files]]
+source = "internal/app/model.go.j2"
+path = "internal/app/{{ model.name | snake }}.go"
+each = "models"
+
+[[files]]
+source = "internal/app/enums.go.j2"
+path = "internal/app/enums.go"
+when = "app.enums"
+
+[[files]]
+source = "internal/app/auth.go.j2"
+path = "internal/app/auth.go"
+when = "app.auth"
+
+[[files]]
+source = "internal/app/functions.go.j2"
+path = "internal/app/functions.go"
+when = "app.functions or (app.endpoints | selectattr('action.kind', 'eq', 'run') | list)"
+
+[[files]]
+source = "internal/app/policies.go.j2"
+path = "internal/app/policies.go"
+when = "app.policies"

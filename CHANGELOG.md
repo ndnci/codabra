@@ -21,6 +21,22 @@ This file is managed with
 - `codabra migrate` converts Codabra 0.2 projects, including every project below
   a directory with `--all`, and removes the old files; `validate` and `inspect`
   migrate an old project on their own in a terminal.
+- Add `codabra generate`, which renders each target with a target pack: a
+  `target.toml` manifest and MiniJinja templates, embedded in the binary or
+  provided by the project in `.codabra/targets/`. A pack declares what it
+  supports, and generation stops with the list of anything missing.
+  `codabra targets` lists the packs.
+- Keep generated code free of dead files: `.codabra/manifest.json` records what
+  was written, so a regeneration deletes files that are no longer produced and
+  refuses to overwrite files edited by hand unless `--force` is given.
+- Add the `go` target: a complete `net/http` API on SQLite (pure Go driver) with
+  validation, Argon2id authentication, policies, functions, events and a
+  `Dockerfile`, formatted as `gofmt` does.
+- Add the conformance suite (`conformance/`): one application and HTTP tests
+  that every target must pass in Docker, run by CI.
+- Narrow optional values through `and`, `or` and `not` in conditions.
+- Target names in `codabra.yml` are checked against the available packs instead
+  of a fixed list.
 
 ## 0.2.0
 

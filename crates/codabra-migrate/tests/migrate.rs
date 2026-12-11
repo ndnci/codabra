@@ -80,7 +80,7 @@ fn migrates_a_legacy_project() {
     assert!(!dir.path().join("config").exists());
     assert!(!dir.path().join(".codabra").exists());
 
-    let compilation = codabra_compiler::compile_dir(dir.path()).unwrap();
+    let compilation = codabra_compiler::compile_dir(dir.path(), &["go", "nextjs", "node", "php", "symfony"].map(String::from)).unwrap();
     let diagnostics: Vec<String> = compilation.diagnostics.iter().map(ToString::to_string).collect();
     assert_eq!(diagnostics, Vec::<String>::new());
 

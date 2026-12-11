@@ -4,6 +4,7 @@
 use anstream::{eprintln, println};
 use anstyle::{AnsiColor, Style};
 use codabra_compiler::{Diagnostic, Severity};
+use codabra_engine::{ChangeKind, Conflict, ConflictReason, Pack, Plan};
 use codabra_ir::Application;
 use codabra_migrate::Migration;
 
@@ -108,4 +109,69 @@ fn plural(count: usize, name: &str) -> String {
         _ => format!("{name}s"),
     };
     format!("{count} {name}")
+}
+
+/// The files a generation writes and deletes, then a summary per target.
+pub fn plan(plan: &Plan, dry_run: bool) {
+    let mut targets: Vec<&str> = plan.changes.iter().map(|change| change.target.as_str()).collect();
+    targets.dedup();
+    for target in targets {
+        let changes: Vec<_> = plan.changes.iter().filter(|change| change.target == target).collect();
+        for change in &changes {
+            match change.kind {
+                ChangeKind::Create => println!("  {ADDED}+ {}{ADDED:#}", change.path),
+                ChangeKind::Update => println!("  {WARNING}~{WARNING:#} {}", change.path),
+                ChangeKind::Delete => println!("  {REMOVED}- {}{REMOVED:#}", change.path),
+                ChangeKind::Unchanged | ChangeKind::Skip => {}
+            }
+        }
+        let count = |kind: ChangeKind| changes.iter().filter(|change| change.kind == kind).count();
+        let verb = if dry_run { "would be" } else { "" };
+        let mut parts = Vec::new();
+        for (kind, label) in [
+            (ChangeKind::Create, "created"),
+            (ChangeKind::Update, "updated"),
+            (ChangeKind::Delete, "deleted"),
+            (ChangeKind::Unchanged, "unchanged"),
+        ] {
+            let n = count(kind);
+            if n > 0 {
+                parts.push(format!("{n} {label}"));
+            }
+        }
+        let summary = if parts.is_empty() { "no file".to_owned() } else { parts.join(", ") };
+        let summary = if verb.is_empty() { summary } else { format!("{summary} ({verb} written)") };
+        println!("{SUCCESS}✔{SUCCESS:#} {target}: {summary}");
+    }
+    for path in &plan.kept {
+        eprintln!("{WARNING}warning{WARNING:#}: {path} is no longer generated but was edited by hand: it was left in place");
+    }
+}
+
+/// Files that stop a generation.
+pub fn conflicts(conflicts: &[Conflict]) {
+    for conflict in conflicts {
+        let reason = match conflict.reason {
+            ConflictReason::Edited => "was edited by hand since it was generated",
+            ConflictReason::NotGenerated => "exists and was not written by Codabra",
+        };
+        eprintln!("{ERROR}error{ERROR:#}: {} {reason}", conflict.path);
+    }
+    eprintln!("  {ARROW}={ARROW:#} help: keep your changes elsewhere, then run again with --force to overwrite these files");
+}
+
+/// One line per target pack.
+pub fn pack(pack: &Pack) {
+    let info = &pack.manifest.pack;
+    let origin = match &pack.origin {
+        codabra_engine::pack::Origin::Builtin => String::new(),
+        codabra_engine::pack::Origin::Local(path) => format!(" {DIM}({}){DIM:#}", codabra_config::portable(path)),
+    };
+    println!(
+        "{SUCCESS}{:<10}{SUCCESS:#} {} - {} (databases: {}){origin}",
+        info.name,
+        info.title,
+        info.description,
+        info.databases.join(", ")
+    );
 }

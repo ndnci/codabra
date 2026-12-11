@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+functions:
+  CompleteTask:
+    description: Marks a task as done.
+    params:
+      id: uuid
+    returns: Task
+    steps:
+      - find: Task
+        where: { id: id }
+        as: task
+      - if: task == null
+        then:
+          - fail: { status: 404, message: Task not found }
+      - if: task.doneAt != null
+        then:
+          - fail: { status: 409, code: already_done, message: The task is already done }
+      - update: Task
+        id: id
+        data: { doneAt: now() }
+        as: done
+      - return: done
+
+  CountTasks:
+    description: Counts the tasks of a project, optionally of one priority.
+    params:
+      project: uuid
+    returns: int
+    steps:
+      - list: Task
+        where: { project: project }
+        as: tasks
+      - return: len(tasks)
+
+  Score:
+    description: Exercises the expression language.
+    params:
+      a: int
+      b: int
+      label: string?
+    returns: int
+    steps:
+      - let: { total: (a + b) * 2 - b / 2 }
+      - let: { name: label ?? 'none' }
+      - if: label != null and starts_with(lower(label), 'x')
+        then:
+          - return: total + len(trim(label))
+      - if: name == 'none' and b < 0
+        then:
+          - return: -1
+      - if: a in [7, 8, 9]
+        then:
+          - return: max(total, abs(a - b)) * 10 + a % 4
+      - return: max(total, abs(a - b))
+
+  CountProjectTask:
+    description: Keeps the task count of a project up to date.
+    params:
+      task: Task
+    steps:
+      - find: Project
+        where: { id: task.project }
+        as: project
+      - if: project == null
+        then:
+          - fail: { status: 404, message: Project not found }
+      - update: Project
+        id: project.id
+        data: { taskCount: project.taskCount + 1 }
+
+endpoints:
+  POST /api/tasks/:id/complete: run CompleteTask
+  GET /api/projects/:project/task-count: run CountTasks
+  GET /api/score: run Score
+
+events:
+  Task.created: CountProjectTask

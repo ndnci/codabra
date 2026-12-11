@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/codabra.schema.json
+# The application of the conformance suite: every target generates it, and the same HTTP tests
+# (../tests) run against each one.
+version: 1
+name: conformance
+features: [auth]
+
+targets:
+  go:
+    output: build/go
+    port: 8080

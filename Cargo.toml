@@ -26,20 +26,25 @@ codabra-ir = { path = "crates/codabra-ir" }
 codabra-config = { path = "crates/codabra-config" }
 codabra-compiler = { path = "crates/codabra-compiler" }
 codabra-migrate = { path = "crates/codabra-migrate" }
+codabra-engine = { path = "crates/codabra-engine" }
 
 anstream = "1.0"
 anstyle = "1.0"
 anyhow = "1.0"
 clap = { version = "4.6", features = ["derive"] }
+include_dir = "0.7"
 indexmap = { version = "2.14", features = ["serde"] }
 insta = { version = "1.49", features = ["json"] }
+minijinja = { version = "3.1", features = ["serde", "json", "loop_controls", "preserve_order"] }
 schemars = { version = "1.2", features = ["indexmap2"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["preserve_order"] }
 serde_norway = "0.9"
 serde_path_to_error = "0.1"
+sha2 = "0.11"
 tempfile = "3"
 thiserror = "2.0"
+toml = "1.2"
 walkdir = "2.5"
 
 [profile.release]

@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=https://ndnci.github.io/codabra/schemas/spec.schema.json
+enums:
+  Priority: [low, normal, high]
+
+models:
+  Project:
+    owner: owner
+    timestamps: true
+    fields:
+      owner: Account
+      name:
+        type: string
+        unique: true
+        rules: [not_blank, { max_length: 60 }]
+      website:
+        type: string?
+        rules: [url]
+      budget:
+        type: float?
+        rules: [{ min: 0 }]
+      archived:
+        type: bool
+        default: false
+      taskCount:
+        type: int
+        default: 0
+        readonly: true
+
+  Task:
+    timestamps: true
+    fields:
+      project: Project
+      title:
+        type: string
+        rules: [not_blank, { min_length: 3 }]
+      priority:
+        type: Priority
+        default: normal
+      estimate:
+        type: int?
+        rules: [{ min: 1 }, { max: 100 }]
+      dueOn: date?
+      startsAt: datetime?
+      code:
+        type: string?
+        unique: true
+        rules: [{ pattern: '[A-Z]{3}-[0-9]+', message: 'Use three capitals, a dash and a number' }]
+      contact:
+        type: string?
+        rules: [email]
+      notes: text?
+      doneAt:
+        type: datetime?
+        readonly: true
+
+policies:
+  ProjectPolicy:
+    model: Project
+    rules:
+      - allow: read
+        when: not resource.archived or resource.owner == user.id
+      - allow: create
+        when: user != null
+      - allow: [update, delete]
+        when: owner
+
+resources:
+  Project:
+    auth: [create, update, delete]
+    policy: ProjectPolicy
+    filters: [archived]
+  Task:
+    filters: [project, priority]

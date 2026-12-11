@@ -281,7 +281,25 @@ submits to an endpoint, and its inputs name fields of that endpoint's body;
 ## HTTP behaviour
 
 Every target answers the same way. Records are JSON objects with their readable
-fields. Errors share one body:
+fields; a belongs-to field holds the id of the related record, and has-many
+relations are left out. An optional field without a value is `null`. A
+`datetime` is written in UTC with milliseconds (`2025-01-31T12:00:00.000Z`), a
+`date` as `YYYY-MM-DD`, and ids in lowercase. Lists return records in the order
+they were created.
+
+| Action   | Success               | Missing record |
+| -------- | --------------------- | -------------- |
+| `list`   | 200, array of records |                |
+| `get`    | 200, record           | 404            |
+| `create` | 201, record           |                |
+| `update` | 200, record           | 404            |
+| `delete` | 204, empty body       | 404            |
+
+In a request body, `null` is accepted only for an optional field, and an unknown
+field is an error. Deleting a record deletes the records whose required
+belongs-to field points at it and clears the optional ones.
+
+Errors share one body:
 
 ```json
 {
@@ -303,3 +321,8 @@ fields. Errors share one body:
 | 409    | `conflict`            | A unique value is taken                 |
 | 422    | `validation_failed`   | Every failing field, with its messages  |
 | 500    | `internal_error`      | Anything unexpected, without details    |
+
+Checks run in this order and the first failure answers: malformed JSON (400),
+authentication (401), a path id that is not a UUID or a missing record (404),
+policies (403), validation (422), then unique values (409, with
+`is already taken` for each field).

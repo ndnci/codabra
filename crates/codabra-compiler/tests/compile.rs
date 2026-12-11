@@ -11,8 +11,13 @@ use std::path::Path;
 
 use codabra_compiler::Compilation;
 
+/// The built-in target packs.
+fn packs() -> Vec<String> {
+    ["go", "nextjs", "node", "php", "symfony"].map(String::from).to_vec()
+}
+
 fn compile_dir(root: &Path) -> Compilation {
-    codabra_compiler::compile_dir(root).unwrap_or_else(|error| panic!("{}: {error}", root.display()))
+    codabra_compiler::compile_dir(root, &packs()).unwrap_or_else(|error| panic!("{}: {error}", root.display()))
 }
 
 /// Compiles a project made of `codabra.yml` and the given spec documents.
