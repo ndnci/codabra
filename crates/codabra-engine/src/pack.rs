@@ -57,6 +57,11 @@ pub struct Manifest {
     /// read them as `versions`; `cargo xtask targets update` keeps them current.
     #[serde(default)]
     pub versions: IndexMap<String, String>,
+    /// Where `cargo xtask targets update` finds the latest release of each version, by key:
+    /// `npm:<package>`, `packagist:<package>`, `go:<module>`, `endoflife:<product>` (the latest
+    /// cycle) or `github:<owner>/<repo>` (the latest release).
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub sources: IndexMap<String, String>,
     #[serde(default)]
     pub naming: Naming,
     /// Type tables, by name: `{{ field.type | type("go") }}`. See [`crate::types`].
@@ -70,11 +75,15 @@ pub struct Manifest {
     pub output: Output,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check: Option<Check>,
+    /// Lock files that `cargo xtask targets update` regenerates when versions change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locks: Vec<Lock>,
     pub files: Vec<FileRule>,
 }
 
 /// A command that checks generated code with the language's tools (formatting, static
-/// analysis), run in a container by the conformance suite.
+/// analysis), run in a container by the conformance suite. Both fields may use `{{ versions.x }}`,
+/// as may the image and command of a [`Lock`].
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Check {
@@ -82,6 +91,33 @@ pub struct Check {
     pub image: String,
     /// A shell command run in the output directory; it fails when the code is not clean.
     pub command: String,
+}
+
+/// How to regenerate lock files: a command run in a container in the output directory of an
+/// application generated with the pack, whose results are copied back into the templates.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lock {
+    /// A Docker image with the package manager.
+    pub image: String,
+    /// A shell command that writes the lock files.
+    pub command: String,
+    pub files: Vec<LockFile>,
+}
+
+/// A file a [`Lock`] command writes, and the template it goes back to.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LockFile {
+    /// Path in the output directory.
+    pub output: String,
+    /// Path under `templates/`. In a `.j2` template, the application's name becomes
+    /// `{{ app.name | kebab }}` again.
+    pub template: String,
+    /// Copies only the part from the first line that starts with this text, in place of the
+    /// template's part from its own first such line (the `require` blocks of a `go.mod`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -230,9 +266,24 @@ impl Pack {
     /// The pack named `name`: the project's own first, then the built-in one.
     pub fn find(root: &Path, name: &str) -> Result<Pack, EngineError> {
         let raw = Raw::load(root, name, false, 0)?;
-        let manifest: Manifest = toml::Value::Table(raw.manifest)
+        let mut manifest: Manifest = toml::Value::Table(raw.manifest)
             .try_into()
             .map_err(|error: toml::de::Error| EngineError::InvalidPack { pack: raw.label.clone(), message: error.to_string() })?;
+        let versions = manifest.versions.clone();
+        let expand = |text: &mut String| -> Result<(), EngineError> {
+            *text = minijinja::Environment::new()
+                .render_str(text, minijinja::context! { versions => minijinja::Value::from_pairs(versions.clone()) })
+                .map_err(|error| EngineError::InvalidPack { pack: raw.label.clone(), message: error.to_string() })?;
+            Ok(())
+        };
+        if let Some(check) = &mut manifest.check {
+            expand(&mut check.image)?;
+            expand(&mut check.command)?;
+        }
+        for lock in &mut manifest.locks {
+            expand(&mut lock.image)?;
+            expand(&mut lock.command)?;
+        }
         for rule in &manifest.files {
             if !raw.templates.contains_key(&rule.source) {
                 return Err(EngineError::InvalidPack {
@@ -240,6 +291,9 @@ impl Pack {
                     message: format!("files: `{}` is not in templates/", rule.source),
                 });
             }
+        }
+        if let Some(message) = manifest.capabilities.unknown() {
+            return Err(EngineError::InvalidPack { pack: raw.label, message });
         }
         if manifest.pack.databases.is_empty() {
             return Err(EngineError::InvalidPack { pack: raw.label, message: "pack.databases must name at least one database".into() });

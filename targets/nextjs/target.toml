@@ -15,6 +15,12 @@ react = "19.3.1"
 react-dom = "19.3.1"
 "@types/react" = "19.3.3"
 
+[sources]
+next = "npm:next"
+react = "npm:react"
+react-dom = "npm:react-dom"
+"@types/react" = "npm:@types/react"
+
 [commands]
 install = "npm install"
 dev = "npm run dev"
