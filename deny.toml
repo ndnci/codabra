@@ -38,6 +38,13 @@ allow = [
     "CC0-1.0",
     "Unicode-3.0",
 ]
+exceptions = [
+    # File-level copyleft, pulled in by GPUI (codabra-desktop): unmodified, used as libraries,
+    # source available upstream.
+    { allow = ["MPL-2.0"], crate = "option-ext" },
+    { allow = ["MPL-2.0"], crate = "dwrote" },
+    { allow = ["MPL-2.0"], crate = "cbindgen" },
+]
 
 [licenses.private]
 # The crates of this workspace are not published to crates.io.

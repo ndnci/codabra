@@ -7,8 +7,10 @@
 #   2. checks the archive against its checksum and stops if it does not match;
 #   3. copies codabra.exe into $env:CODABRA_PREFIX\bin (default
 #      %LOCALAPPDATA%\Programs\codabra\bin) and adds that folder to the user's PATH.
-# $env:CODABRA_VERSION chooses the release (default: the latest). Uninstall: delete the folder
-# and remove it from PATH.
+# $env:CODABRA_VERSION chooses the release (default: the latest). With $env:CODABRA_DESKTOP=1,
+# the desktop application (codabra-desktop.exe, opened by `codabra ui`) is installed too; an
+# installation that has it keeps it on update. Uninstall: delete the folder and remove it from
+# PATH.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -31,33 +33,39 @@ if ($version -eq 'latest') {
         $version = $release[0].tag_name.TrimStart('v')
     }
 }
-$name = "codabra-$version-$target.zip"
+$bin = Join-Path $prefix 'bin'
+$programs = @('codabra')
+if ($env:CODABRA_DESKTOP -or (Test-Path (Join-Path $bin 'codabra-desktop.exe'))) { $programs += 'codabra-desktop' }
 $base = "https://github.com/$repo/releases/download/v$version"
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
-    Write-Host "Downloading $name..."
-    Invoke-WebRequest "$base/$name" -OutFile (Join-Path $work $name) -UseBasicParsing
     Invoke-WebRequest "$base/SHA256SUMS" -OutFile (Join-Path $work 'SHA256SUMS') -UseBasicParsing
-
-    $line = Get-Content (Join-Path $work 'SHA256SUMS') | Where-Object { ($_ -split '\s+')[1] -in @($name, "*$name") } | Select-Object -First 1
-    if (-not $line) { throw "$name is not listed in SHA256SUMS" }
-    $expected = ($line -split '\s+')[0]
-    $actual = (Get-FileHash (Join-Path $work $name) -Algorithm SHA256).Hash
-    if ($expected -ne $actual.ToLowerInvariant()) { throw "checksum mismatch for ${name}: the download is damaged or was altered" }
-    Write-Host 'Checksum verified.'
-
-    Expand-Archive (Join-Path $work $name) -DestinationPath $work
-    $source = Join-Path $work "codabra-$version-$target\bin\codabra.exe"
-    if (-not (Test-Path $source)) { throw "$name is not a Codabra release archive" }
-
-    $bin = Join-Path $prefix 'bin'
+    $sums = Get-Content (Join-Path $work 'SHA256SUMS')
     New-Item -ItemType Directory -Force -Path $bin | Out-Null
-    $exe = Join-Path $bin 'codabra.exe'
-    # A running codabra.exe (during an upgrade) cannot be overwritten, but it can be renamed.
-    Remove-Item "$exe.old" -Force -ErrorAction SilentlyContinue
-    if (Test-Path $exe) { Move-Item $exe "$exe.old" -Force }
-    Copy-Item $source $exe
+    foreach ($program in $programs) {
+        $name = "$program-$version-$target.zip"
+        Write-Host "Downloading $name..."
+        Invoke-WebRequest "$base/$name" -OutFile (Join-Path $work $name) -UseBasicParsing
+
+        $line = $sums | Where-Object { ($_ -split '\s+')[1] -in @($name, "*$name") } | Select-Object -First 1
+        if (-not $line) { throw "$name is not listed in SHA256SUMS" }
+        $expected = ($line -split '\s+')[0]
+        $actual = (Get-FileHash (Join-Path $work $name) -Algorithm SHA256).Hash
+        if ($expected -ne $actual.ToLowerInvariant()) { throw "checksum mismatch for ${name}: the download is damaged or was altered" }
+        Write-Host "Checksum of $name verified."
+
+        Expand-Archive (Join-Path $work $name) -DestinationPath $work
+        $source = Join-Path $work "$program-$version-$target\bin\$program.exe"
+        if (-not (Test-Path $source)) { throw "$name is not a Codabra release archive" }
+
+        $exe = Join-Path $bin "$program.exe"
+        # A running program (codabra.exe during an upgrade) cannot be overwritten, but it can be
+        # renamed.
+        Remove-Item "$exe.old" -Force -ErrorAction SilentlyContinue
+        if (Test-Path $exe) { Move-Item $exe "$exe.old" -Force }
+        Copy-Item $source $exe
+    }
 
     $path = [Environment]::GetEnvironmentVariable('Path', 'User')
     if (-not (($path -split ';') -contains $bin)) {
@@ -66,6 +74,7 @@ try {
     }
     Write-Host ''
     Write-Host "Codabra $version was installed in $prefix."
+    if ($programs -contains 'codabra-desktop') { Write-Host 'The desktop application opens with: codabra ui' }
     Write-Host 'Next: codabra create my-app'
 } finally {
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

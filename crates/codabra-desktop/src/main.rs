@@ -4,6 +4,9 @@
 //!
 //! Usage: `codabra-desktop [DIR]` opens the project in DIR, or the list of projects.
 
+// A window application on Windows: no console opens with it.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 /// A shortcut with the platform's primary modifier: Cmd on macOS, Ctrl elsewhere.
 #[cfg(target_os = "macos")]
 macro_rules! primary {

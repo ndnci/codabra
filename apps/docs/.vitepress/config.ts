@@ -48,6 +48,7 @@ export default defineConfig({
           { text: 'Introduction', link: '/getting-started/introduction' },
           { text: 'Installation', link: '/getting-started/installation' },
           { text: 'Quick Start', link: '/getting-started/quick-start' },
+          { text: 'Desktop application', link: '/getting-started/desktop' },
         ],
       },
       {

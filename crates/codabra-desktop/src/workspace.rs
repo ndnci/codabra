@@ -1,3 +1,4 @@
+// cspell:ignore Prority
 //! An open project, without the interface: its files, what the compiler makes of them, the
 //! overview graph, the saved layout, and generation. Everything here is plain Rust, so it is
 //! tested without a window.

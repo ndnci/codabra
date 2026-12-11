@@ -1,5 +1,5 @@
-//! `codabra dev`, `codabra build` and `codabra upgrade`: the commands that hand over to other
-//! programs (the target's own tools, Docker, the installer).
+//! `codabra dev`, `codabra build`, `codabra upgrade` and `codabra ui`: the commands that hand
+//! over to other programs (the target's own tools, Docker, the installer, the desktop).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -192,4 +192,33 @@ fn read_state(root: &Path) -> BTreeMap<String, String> {
 fn write_state(root: &Path, state: &BTreeMap<String, String>) -> anyhow::Result<()> {
     let path = root.join(DEV_STATE);
     fs::write(&path, serde_json::to_string_pretty(state)? + "\n").with_context(|| format!("cannot write {}", path.display()))
+}
+
+/// The desktop application: installed next to this binary, or on `PATH`.
+fn desktop_program() -> Option<PathBuf> {
+    let file = format!("codabra-desktop{}", std::env::consts::EXE_SUFFIX);
+    let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join(&file))).filter(|path| path.is_file());
+    beside.or_else(|| {
+        std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|dir| dir.join(&file)).find(|path| path.is_file()))
+    })
+}
+
+/// Starts the desktop application on the project `root`, or on its list of projects, and
+/// returns without waiting for it.
+pub fn desktop(root: Option<&Path>) -> anyhow::Result<ExitCode> {
+    let Some(program) = desktop_program() else {
+        let install = if cfg!(windows) {
+            "$env:CODABRA_DESKTOP=1; irm https://github.com/ndnci/codabra/releases/latest/download/install.ps1 | iex"
+        } else {
+            "curl -fsSL https://github.com/ndnci/codabra/releases/latest/download/install.sh | sh -s -- --desktop"
+        };
+        bail!("the desktop application is not installed: install it with `{install}`");
+    };
+    let mut command = Command::new(&program);
+    if let Some(root) = root {
+        command.arg(root);
+    }
+    command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    command.spawn().with_context(|| format!("cannot start {}", program.display()))?;
+    Ok(ExitCode::SUCCESS)
 }

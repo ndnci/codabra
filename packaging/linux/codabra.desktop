@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Codabra
+GenericName=Backend designer
+Comment=Design a backend once and generate it for every target
+Exec=codabra-desktop
+Icon=codabra
+Terminal=false
+Categories=Development;IDE;
+Keywords=backend;api;generator;yaml;
+StartupWMClass=codabra
