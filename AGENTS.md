@@ -8,8 +8,23 @@ Instructions for AI coding agents working in this repository.
   user-facing changes.
 - Each commit has a single author, the maintainer's Git identity: never add
   `Co-authored-by` or any trailer attributing work to an agent or tool.
-- Write commit messages and pull request titles as Conventional Commits
-  (`feat(nextjs): …`, `fix: …`, `docs: …`).
+
+## Language and commit conventions
+
+- Everything in the repository is written in English: code, identifiers,
+  comments, documentation, commit messages and pull request titles. The
+  **Spelling** job (CSpell, `cspell.json`) enforces it; run `pnpm spellcheck`
+  locally.
+- A technical term the dictionaries do not know goes into
+  `.cspell/project-words.txt`. Text that is meant to be in another language
+  (sample translations in tests or examples) gets a `cspell:ignore` comment at
+  the top of its file listing those words, never an entry in the project words.
+- Commit messages and pull request titles follow Conventional Commits:
+  `type(scope): summary` (`feat(nextjs): …`, `fix: …`), with type one of feat,
+  fix, docs, style, refactor, perf, test, build, ci, chore or revert. The **PR
+  title** check enforces it on the title, which becomes the squash commit on
+  `main`; the `commit-msg` hook (Husky, installed by `pnpm install`) enforces it
+  on every local commit. Both run `.github/scripts/check-commit-message.sh`.
 
 ## Git workflow
 
