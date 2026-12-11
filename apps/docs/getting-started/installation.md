@@ -51,15 +51,23 @@ The image holds only the static binary. It generates and validates projects;
 `codabra dev` and `codabra build` need the target's tools or Docker on your
 machine.
 
+## Desktop application
+
+The [desktop application](/getting-started/desktop) is installed on request: add
+`--desktop` to the script (`... install.sh | sh -s -- --desktop`), or set
+`$env:CODABRA_DESKTOP=1` before running `install.ps1` on Windows. `codabra ui`
+then opens it.
+
 ## Upgrading
 
 ```sh
 codabra upgrade
 ```
 
-`upgrade` installs the latest release where Codabra already is, then regenerates
-the project of the current directory with the new target packs. When Codabra
-came from npm, it prints the npm command to run instead.
+`upgrade` installs the latest release where Codabra already is, the desktop
+application included when it is installed, then regenerates the project of the
+current directory with the new target packs. When Codabra came from npm, it
+prints the npm command to run instead.
 
 ## From source
 

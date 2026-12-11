@@ -5,14 +5,16 @@
 //! YAML or JSON. [`load`] reads them all; the compiler turns them into the canonical model.
 
 mod load;
+mod locate;
 pub mod schema;
 pub mod spec;
 mod values;
 
 pub use load::{
     DEFAULT_INCLUDE, DOCUMENT_EXTENSIONS, LoadError, PROJECT_FILES, Project, Settings, SourceDocument, SourceError, find_root, load, parse,
-    project_file,
+    project_file, source_files,
 };
+pub use locate::locate;
 pub use spec::*;
 pub use values::{BoolOrList, OneOrMany, Scalar};
 

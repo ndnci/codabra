@@ -27,6 +27,7 @@ codabra-config = { path = "crates/codabra-config" }
 codabra-compiler = { path = "crates/codabra-compiler" }
 codabra-migrate = { path = "crates/codabra-migrate" }
 codabra-engine = { path = "crates/codabra-engine" }
+codabra-cli = { path = "crates/codabra-cli" }
 
 anstream = "1.0"
 anstyle = "1.0"

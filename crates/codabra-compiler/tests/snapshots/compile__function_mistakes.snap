@@ -2,10 +2,10 @@
 source: crates/codabra-compiler/tests/compile.rs
 expression: "errors(\"\",\n\"\nmodels:\n  Task:\n    fields:\n      title: string\n      done:\n        type: bool\n        default: false\nfunctions:\n  Complete:\n    params:\n      id: uuid\n    returns: Task\n    steps:\n      - find: Task\n        where: { id: id }\n        as: task\n      - if: task == null\n        then:\n          - fail: { status: 404, message: No such task }\n      - if: task.done and maybe\n        then:\n          - fail: { status: 200, message: Already done }\n      - update: Task\n        id: id\n        data: { done: 'yes', title: 42 }\n  Create:\n    steps:\n      - create: Task\n        data: { done: true }\n      - list: Task\n        order_by: [-titel]\n        as: tasks\n        then: []\n\")"
 ---
-error: codabra/spec.yml: functions.Complete.steps[2].if: unknown name `maybe` (column 15 of `task.done and maybe`) (a text value is written in quotes: 'maybe')
-error: codabra/spec.yml: functions.Complete.steps[2].then[0].fail.status: an error status is between 400 and 599, not 200
-error: codabra/spec.yml: functions.Complete.steps[3].data.done: unknown name `yes` (a text value is written in quotes: 'yes')
-error: codabra/spec.yml: functions.Complete.steps[3].data.title: `42`: expected string, found int
-error: codabra/spec.yml: functions.Create.steps[0].data: Task requires `title`
-error: codabra/spec.yml: functions.Create.steps[1].then: `then` does not apply to a `list` step
-error: codabra/spec.yml: functions.Create.steps[1].order_by[0]: Task has no field `titel`
+error: codabra/spec.yml:21:9: functions.Complete.steps[2].if: unknown name `maybe` (column 15 of `task.done and maybe`) (a text value is written in quotes: 'maybe')
+error: codabra/spec.yml:23:13: functions.Complete.steps[2].then[0].fail.status: an error status is between 400 and 599, not 200
+error: codabra/spec.yml:26:9: functions.Complete.steps[3].data.done: unknown name `yes` (a text value is written in quotes: 'yes')
+error: codabra/spec.yml:26:9: functions.Complete.steps[3].data.title: `42`: expected string, found int
+error: codabra/spec.yml:30:9: functions.Create.steps[0].data: Task requires `title`
+error: codabra/spec.yml:34:9: functions.Create.steps[1].then: `then` does not apply to a `list` step
+error: codabra/spec.yml:32:9: functions.Create.steps[1].order_by[0]: Task has no field `titel`

@@ -73,6 +73,14 @@ Codabra is rewritten in Rust: one static binary, no Node.js needed.
   remove the files of an earlier version on update, as npm packages
   (`@ndnci/codabra` installs the binary for the system through an optional
   dependency) and as the image `ghcr.io/ndnci/codabra`.
+- Add the desktop application, `codabra-desktop`, built with GPUI: recent
+  projects and a new project form, an overview that draws the APIs, models and
+  functions and how they connect on a canvas, an editor of the specification
+  checked as you type, and the targets with generation, the development server
+  and the image build. `codabra ui` opens it; `install.sh --desktop` and
+  `install.ps1` (`CODABRA_DESKTOP=1`) install it from the release archives for
+  Linux, macOS and Windows.
+- Diagnostics give the line and column of the problem in its file.
 - Remove the TypeScript implementation (`packages/core`, `packages/providers`,
   the TypeScript CLI and `create-codabra`), the 0.2 example app and the 0.2
   documentation; `codabra create` replaces `create-codabra`.

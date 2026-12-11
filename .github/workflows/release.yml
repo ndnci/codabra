@@ -1,6 +1,6 @@
-# Builds every archive of a version when its tag (vX.Y.Z) is pushed, publishes the GitHub
-# release with checksums, the installers and build provenance attestations, then the npm
-# packages.
+# Builds every archive of a version (the command line and the desktop application) when its
+# tag (vX.Y.Z) is pushed, publishes the GitHub release with checksums, the installers and build
+# provenance attestations, then the npm packages.
 #
 # Pushing the tag is the maintainer's decision to release: nothing is published before the
 # version check and every build have passed. Versions with a suffix (0.3.0-rc.1) are marked as
@@ -17,6 +17,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  # What GPUI (codabra-desktop) links against on Linux.
+  LINUX_PACKAGES: libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libfontconfig-dev libfreetype-dev
 
 jobs:
   version:
@@ -72,7 +74,8 @@ jobs:
       - run: cargo build --release --locked -p codabra-cli --target "$TARGET"
       - name: The binary runs
         if: matrix.target != 'x86_64-apple-darwin'
-        run: target/$TARGET/release/codabra --version
+        run: |
+          "target/$TARGET/release/codabra" --version
       - run: packaging/archive.sh "$VERSION" "$TARGET"
       - uses: actions/upload-artifact@v4
         with:
@@ -82,9 +85,51 @@ jobs:
             target/dist/*.tar.gz
             target/dist/*.zip
 
+  desktop:
+    name: Build the desktop application for ${{ matrix.target }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # It links the system's graphics libraries: built on the oldest supported glibc (2.35,
+          # Ubuntu 22.04).
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          - { target: aarch64-apple-darwin, os: macos-15 }
+          - { target: x86_64-apple-darwin, os: macos-15 }
+          - { target: x86_64-pc-windows-msvc, os: windows-2022 }
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TARGET: ${{ matrix.target }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
+      - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
+      - run: cargo build --release --locked -p codabra-desktop --target "$TARGET"
+      - name: The binary runs
+        if: matrix.target != 'x86_64-apple-darwin' && runner.os != 'Windows'
+        run: |
+          "target/$TARGET/release/codabra-desktop" --version
+      - run: packaging/archive.sh "$VERSION" "$TARGET" desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-desktop-${{ matrix.target }}
+          if-no-files-found: error
+          path: |
+            target/dist/*.tar.gz
+            target/dist/*.zip
+
   release:
     name: Publish the release
-    needs: [version, build]
+    needs: [version, build, desktop]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -125,6 +170,7 @@ jobs:
             echo '```'
             echo
             echo "On Windows (PowerShell): \`irm https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/install.ps1 | iex\`."
+            echo "With the desktop application (\`codabra ui\`): add \`-s -- --desktop\` after \`sh\`, or set \`\$env:CODABRA_DESKTOP=1\` first on Windows."
             echo "With npm: \`npm install --global @ndnci/codabra@$VERSION\`. Docker: \`ghcr.io/$GITHUB_REPOSITORY:$VERSION\`."
             echo
             echo "Archives are not signed; check them against \`SHA256SUMS\` and with \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."

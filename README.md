@@ -36,6 +36,11 @@ With npm: `npm install --global @ndnci/codabra`. With Docker:
 `ghcr.io/ndnci/codabra`. Codabra is one static binary: generating code needs
 nothing else.
 
+Add `-s -- --desktop` after `sh` to install the
+[desktop application](https://ndnci.github.io/codabra/getting-started/desktop)
+too: create projects, see the whole application on a canvas and edit its
+specification with live checking. `codabra ui` opens it.
+
 ## Quick start
 
 ```sh
@@ -93,7 +98,7 @@ through a weekly update.
 ## Repository
 
 ```text
-crates/      the Rust workspace: model, reader, compiler, engine, CLI
+crates/      the Rust workspace: model, reader, compiler, engine, CLI, desktop
 targets/     the target packs
 conformance/ the HTTP tests every target passes
 packages/cli the npm package (a launcher for the platform binaries)

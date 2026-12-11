@@ -9,6 +9,10 @@ repository.workspace = true
 homepage.workspace = true
 publish.workspace = true
 
+[lib]
+name = "codabra_cli"
+path = "src/lib.rs"
+
 [[bin]]
 name = "codabra"
 path = "src/main.rs"

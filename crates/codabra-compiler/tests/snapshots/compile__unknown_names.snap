@@ -2,8 +2,8 @@
 source: crates/codabra-compiler/tests/compile.rs
 expression: "errors(\"features: [comment]\\ntargets:\\n  api:\\n    target: golang\\n\",\n\"\nmodels:\n  Post:\n    fields:\n      title: strng\n      author: Acount\nresources:\n  Posts: {}\n\")"
 ---
-error: codabra.yml: targets.api.target: unknown target pack `golang` (target packs: go, nextjs, node, php, symfony)
-error: codabra.yml: features[0]: unknown feature `comment` (did you mean `comments`?)
-error: codabra/spec.yml: models.Post.fields.title.type: unknown type `strng` (did you mean `string`?)
-error: codabra/spec.yml: models.Post.fields.author.type: unknown type `Acount` (types: string, text, int, float, bool, uuid, date, datetime, json, password)
-error: codabra/spec.yml: resources.Posts: unknown model `Posts` (did you mean `Post`?)
+error: codabra.yml:6:5: targets.api.target: unknown target pack `golang` (target packs: go, nextjs, node, php, symfony)
+error: codabra.yml:3:1: features[0]: unknown feature `comment` (did you mean `comments`?)
+error: codabra/spec.yml:5:7: models.Post.fields.title.type: unknown type `strng` (did you mean `string`?)
+error: codabra/spec.yml:6:7: models.Post.fields.author.type: unknown type `Acount` (types: string, text, int, float, bool, uuid, date, datetime, json, password)
+error: codabra/spec.yml:8:3: resources.Posts: unknown model `Posts` (did you mean `Post`?)

@@ -17,6 +17,7 @@ names another one.
 | `codabra migrate`           | Converts a Codabra 0.2 project (see [Migrating](/format/migrate))  |
 | `codabra schema --out DIR`  | Writes the JSON Schemas of `codabra.yml` and the specification     |
 | `codabra upgrade [VERSION]` | Installs the latest Codabra, or `VERSION`, and regenerates the app |
+| `codabra ui`                | Opens the project, or the list of projects, in the desktop app     |
 
 ## Starting a project
 
@@ -70,6 +71,13 @@ docker run --rm -p 8080:8080 my-app-api:latest
 ```
 
 Both commands need `--target` when the project has more than one.
+
+## Desktop application
+
+`codabra ui` starts the [desktop application](/getting-started/desktop) on the
+project of the current directory, or on its list of projects outside one, and
+returns at once. It looks for `codabra-desktop` next to `codabra`, then on the
+`PATH`, and says how to install it when it is missing.
 
 ## Upgrading
 

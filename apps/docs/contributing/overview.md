@@ -11,13 +11,14 @@ codabra/
 │   ├── codabra-compiler/  # specification → model, with every diagnostic
 │   ├── codabra-migrate/   # Codabra 0.2 projects → format 1
 │   ├── codabra-engine/    # packs, rendering, the no-dead-files manifest
-│   └── codabra-cli/       # the codabra command
+│   ├── codabra-cli/       # the codabra command
+│   └── codabra-desktop/   # the desktop application (GPUI)
 ├── targets/<pack>/        # target.toml and templates/, embedded in the binary
 ├── conformance/           # one application and the HTTP tests every target passes
 ├── xtask/                 # cargo xtask targets update|locks|docs
 ├── packages/cli/          # the npm package: a launcher for the platform binaries
 ├── scripts/               # install.sh, install.ps1, uninstall.sh
-├── packaging/             # release archives and npm packages
+├── packaging/             # release archives, npm packages, the Linux menu entry
 └── apps/docs/             # this site
 ```
 
@@ -34,13 +35,20 @@ conformance/run.sh go              # generate, check, build and test one target
 pnpm docs:dev                      # this site, on localhost
 ```
 
+The desktop application is built with [GPUI](https://www.gpui.rs) and needs a
+newer Rust than the rest (its own `rust-version`). On Linux, building it needs
+the development packages of `libxcb`, `libxkbcommon` (with its X11 part),
+`libwayland`, `fontconfig` and `freetype`; `cargo run -p codabra-desktop` starts
+it.
+
 ## Checks
 
 Pull requests pass the **CI ok** check, which needs:
 
 - `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace` on Linux, macOS and Windows;
-- the minimum Rust version and `cargo deny check`;
+- the minimum Rust versions (the workspace's and the desktop's) and
+  `cargo deny check`;
 - the conformance suite on every pack;
 - `cargo xtask targets docs --check`: the generated pages are current;
 - `pnpm format:check`, `pnpm lint`, `pnpm spellcheck` and `pnpm docs:build`.

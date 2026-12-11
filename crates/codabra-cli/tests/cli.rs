@@ -34,13 +34,14 @@ fn reports_problems_with_their_location() {
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(
         stderr(&output),
-        "error: unknown type `money`\n  --> codabra.yml at models.Order.fields.total.type\n  = help: types: string, text, int, float, bool, uuid, date, datetime, json, password\n\n✖ 1 error\n"
+        "error: unknown type `money`\n  --> codabra.yml:6:7 at models.Order.fields.total.type\n  = help: types: string, text, int, float, bool, uuid, date, datetime, json, password\n\n✖ 1 error\n"
     );
 
     let output = codabra(&["validate", "--format", "json"], dir.path());
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["valid"], false);
     assert_eq!(report["diagnostics"][0]["path"], "models.Order.fields.total.type");
+    assert_eq!(report["diagnostics"][0]["line"], 6, "found from the path");
 }
 
 #[test]

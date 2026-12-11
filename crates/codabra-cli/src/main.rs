@@ -1,9 +1,5 @@
 //! The `codabra` command.
 
-mod report;
-mod run;
-mod scaffold;
-
 use std::fs;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
@@ -11,6 +7,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 use clap::{Parser, Subcommand, ValueEnum};
+use codabra_cli::{report, run, scaffold};
 use codabra_compiler::Compilation;
 
 /// Describe an application once, in YAML, and generate it in the language you choose.
@@ -97,6 +94,8 @@ enum Command {
         #[arg(value_name = "VERSION")]
         release: Option<String>,
     },
+    /// Opens the project in the desktop application, or its list of projects outside one.
+    Ui,
     /// Lists the target packs: the built-in ones and the project's own.
     Targets {
         #[arg(long, value_enum, default_value_t = Format::Text)]
@@ -236,6 +235,10 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             let status =
                 std::process::Command::new(exe).arg("--dir").arg(&root).arg("generate").status().context("cannot run the new codabra")?;
             Ok(if status.success() { ExitCode::SUCCESS } else { ExitCode::from(FAILURE) })
+        }
+        Command::Ui => {
+            let start = start_dir(cli.dir.as_deref())?;
+            run::desktop(codabra_config::find_root(&start).as_deref())
         }
         Command::Targets { format } => {
             let start = start_dir(cli.dir.as_deref())?;
