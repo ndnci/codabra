@@ -156,6 +156,10 @@ source = "src/App.php.j2"
 path = "src/App.php"
 
 [[files]]
+source = "src/Server.php.j2"
+path = "src/Server.php"
+
+[[files]]
 source = "src/Ctx.php.j2"
 path = "src/Ctx.php"
 

@@ -7,6 +7,10 @@
 //!
 //! Packs ship inside the `codabra` binary; a project can add or replace one with a directory
 //! `.codabra/targets/<name>/`.
+//!
+//! A pack can extend another (`[pack] extends = "node"`): it starts from the base pack's
+//! manifest, its own tables and keys replacing the base's one by one (arrays as a whole), and
+//! from the base pack's templates, its own replacing those with the same path.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -22,6 +26,9 @@ static BUILTIN: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../targets")
 
 /// Directory of a project's own packs, relative to the project root.
 pub const LOCAL_PACKS: &str = ".codabra/targets";
+
+/// How many packs a chain of `extends` may cross, which also stops cycles.
+const MAX_EXTENDS: usize = 8;
 
 /// A loaded pack.
 #[derive(Debug, Clone)]
@@ -81,6 +88,9 @@ pub struct Check {
 #[serde(deny_unknown_fields)]
 pub struct Info {
     pub name: String,
+    /// The pack this one extends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extends: Option<String>,
     pub title: String,
     pub description: String,
     /// Incremented whenever the generated code changes for the same application.
@@ -189,6 +199,7 @@ pub enum Each {
     Enums,
     Functions,
     Policies,
+    Routes,
 }
 
 impl Each {
@@ -199,6 +210,7 @@ impl Each {
             Each::Enums => ("enum", "enums"),
             Each::Functions => ("function", "functions"),
             Each::Policies => ("policy", "policies"),
+            Each::Routes => ("route", "routes"),
         }
     }
 }
@@ -217,14 +229,22 @@ pub enum Owner {
 impl Pack {
     /// The pack named `name`: the project's own first, then the built-in one.
     pub fn find(root: &Path, name: &str) -> Result<Pack, EngineError> {
-        let local = root.join(LOCAL_PACKS).join(name);
-        if local.join("target.toml").is_file() {
-            return Pack::from_dir(&local);
+        let raw = Raw::load(root, name, false, 0)?;
+        let manifest: Manifest = toml::Value::Table(raw.manifest)
+            .try_into()
+            .map_err(|error: toml::de::Error| EngineError::InvalidPack { pack: raw.label.clone(), message: error.to_string() })?;
+        for rule in &manifest.files {
+            if !raw.templates.contains_key(&rule.source) {
+                return Err(EngineError::InvalidPack {
+                    pack: raw.label,
+                    message: format!("files: `{}` is not in templates/", rule.source),
+                });
+            }
         }
-        match BUILTIN.get_dir(name) {
-            Some(dir) => Pack::from_embedded(dir),
-            None => Err(EngineError::UnknownPack { name: name.into(), available: Pack::names(root) }),
+        if manifest.pack.databases.is_empty() {
+            return Err(EngineError::InvalidPack { pack: raw.label, message: "pack.databases must name at least one database".into() });
         }
+        Ok(Pack { manifest, templates: raw.templates, origin: raw.origin })
     }
 
     /// Names of the packs available to the project at `root`, sorted.
@@ -246,49 +266,92 @@ impl Pack {
         names
     }
 
-    fn from_embedded(dir: &Dir<'static>) -> Result<Pack, EngineError> {
-        let manifest_path = dir.path().join("target.toml");
-        let manifest = dir.get_file(&manifest_path).and_then(|file| file.contents_utf8()).ok_or_else(|| EngineError::InvalidPack {
-            pack: dir.path().display().to_string(),
-            message: "target.toml is missing or not UTF-8".into(),
-        })?;
-        let name = dir.path().display().to_string();
-        let mut templates = BTreeMap::new();
-        collect_embedded(dir, &dir.path().join("templates"), &mut templates, &name)?;
-        Pack::new(&name, manifest, templates, Origin::Builtin)
+    pub fn name(&self) -> &str {
+        &self.manifest.pack.name
+    }
+}
+
+/// A pack as read, before its manifest is checked: `extends` already applied.
+struct Raw {
+    manifest: toml::Table,
+    templates: BTreeMap<String, String>,
+    origin: Origin,
+    /// How errors name the pack.
+    label: String,
+}
+
+impl Raw {
+    /// Reads the pack `name` and the packs it extends. A pack that extends its own name (a
+    /// project's pack refining the built-in one) reads the built-in one as its base.
+    fn load(root: &Path, name: &str, builtin_only: bool, depth: usize) -> Result<Raw, EngineError> {
+        if depth > MAX_EXTENDS {
+            return Err(EngineError::InvalidPack {
+                pack: name.into(),
+                message: format!("pack.extends crosses more than {MAX_EXTENDS} packs, or loops"),
+            });
+        }
+        let local = root.join(LOCAL_PACKS).join(name);
+        let mut raw = if !builtin_only && local.join("target.toml").is_file() {
+            Raw::from_dir(&local)?
+        } else {
+            match BUILTIN.get_dir(name) {
+                Some(dir) => Raw::from_embedded(dir)?,
+                None => return Err(EngineError::UnknownPack { name: name.into(), available: Pack::names(root) }),
+            }
+        };
+        let base = raw.manifest.get("pack").and_then(|pack| pack.get("extends")).and_then(toml::Value::as_str).map(str::to_owned);
+        if let Some(base) = base {
+            let base = Raw::load(root, &base, base == name, depth + 1)?;
+            raw.manifest = merge(base.manifest, raw.manifest);
+            let mut templates = base.templates;
+            templates.append(&mut raw.templates);
+            raw.templates = templates;
+        }
+        Ok(raw)
     }
 
-    fn from_dir(dir: &Path) -> Result<Pack, EngineError> {
-        let name = dir.display().to_string();
+    fn from_embedded(dir: &Dir<'static>) -> Result<Raw, EngineError> {
+        let label = dir.path().display().to_string();
+        let manifest_path = dir.path().join("target.toml");
+        let manifest = dir
+            .get_file(&manifest_path)
+            .and_then(|file| file.contents_utf8())
+            .ok_or_else(|| EngineError::InvalidPack { pack: label.clone(), message: "target.toml is missing or not UTF-8".into() })?;
+        let mut templates = BTreeMap::new();
+        collect_embedded(dir, &dir.path().join("templates"), &mut templates, &label)?;
+        Ok(Raw { manifest: parse(&label, manifest)?, templates, origin: Origin::Builtin, label })
+    }
+
+    fn from_dir(dir: &Path) -> Result<Raw, EngineError> {
+        let label = dir.display().to_string();
         let manifest = fs::read_to_string(dir.join("target.toml")).map_err(|error| EngineError::io(dir.join("target.toml"), error))?;
         let mut templates = BTreeMap::new();
         let base = dir.join("templates");
         if base.is_dir() {
-            collect_dir(&base, &base, &mut templates, &name)?;
+            collect_dir(&base, &base, &mut templates, &label)?;
         }
-        Pack::new(&name, &manifest, templates, Origin::Local(dir.to_path_buf()))
+        Ok(Raw { manifest: parse(&label, &manifest)?, templates, origin: Origin::Local(dir.to_path_buf()), label })
     }
+}
 
-    fn new(name: &str, manifest: &str, templates: BTreeMap<String, String>, origin: Origin) -> Result<Pack, EngineError> {
-        let manifest: Manifest =
-            toml::from_str(manifest).map_err(|error| EngineError::InvalidPack { pack: name.into(), message: error.to_string() })?;
-        for rule in &manifest.files {
-            if !templates.contains_key(&rule.source) {
-                return Err(EngineError::InvalidPack {
-                    pack: name.into(),
-                    message: format!("files: `{}` is not in templates/", rule.source),
-                });
+fn parse(label: &str, manifest: &str) -> Result<toml::Table, EngineError> {
+    manifest.parse::<toml::Table>().map_err(|error| EngineError::InvalidPack { pack: label.into(), message: error.to_string() })
+}
+
+/// The manifest of a pack that extends `base`: tables merge key by key, anything else of
+/// `derived` replaces the base's value.
+fn merge(mut base: toml::Table, derived: toml::Table) -> toml::Table {
+    for (key, value) in derived {
+        match (base.remove(&key), value) {
+            (Some(toml::Value::Table(base_table)), toml::Value::Table(table)) => {
+                base.insert(key, toml::Value::Table(merge(base_table, table)));
+            }
+            (_, value) => {
+                base.insert(key, value);
             }
         }
-        if manifest.pack.databases.is_empty() {
-            return Err(EngineError::InvalidPack { pack: name.into(), message: "pack.databases must name at least one database".into() });
-        }
-        Ok(Pack { manifest, templates, origin })
     }
-
-    pub fn name(&self) -> &str {
-        &self.manifest.pack.name
-    }
+    base
 }
 
 fn collect_embedded(dir: &Dir<'static>, base: &Path, out: &mut BTreeMap<String, String>, pack: &str) -> Result<(), EngineError> {

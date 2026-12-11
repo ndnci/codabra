@@ -6,4 +6,4 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
-App\App::handle();
+App\Server::handle();

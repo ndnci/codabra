@@ -47,25 +47,32 @@ function encode(mixed $value): string
     return \json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
 }
 
-/** Answers with a JSON body. */
-function write_json(int $status, mixed $value): void
+/**
+ * The status and JSON text of a handler's result; a result without a value has no body.
+ *
+ * @param array{0: int, 1?: mixed} $result
+ * @return array{int, ?string}
+ */
+function json_reply(array $result): array
 {
+    if (!\array_key_exists(1, $result)) {
+        return [$result[0], null];
+    }
     try {
-        $text = encode($value);
+        return [$result[0], encode($result[1])];
     } catch (\JsonException $error) {
         \error_log('cannot encode the response: ' . $error->getMessage());
-        $status = 500;
-        $text = encode(['error' => ['code' => Messages::CODE_INTERNAL_ERROR, 'message' => Messages::MESSAGE_INTERNAL_ERROR]]);
+        return [500, encode(['error' => ['code' => Messages::CODE_INTERNAL_ERROR, 'message' => Messages::MESSAGE_INTERNAL_ERROR]])];
     }
-    \http_response_code($status);
-    \header('Content-Type: application/json; charset=utf-8');
-    \header('Content-Length: ' . \strlen($text));
-    echo $text;
 }
 
-/** Answers with the error body. Errors that are not an HttpError are logged and answered with
- * 500, without details. */
-function write_error(\Throwable $error): void
+/**
+ * The status and JSON text of an error. Errors that are not an HttpError are logged and answered
+ * with 500, without details.
+ *
+ * @return array{int, string}
+ */
+function error_reply(\Throwable $error): array
 {
     if (!$error instanceof HttpError) {
         \error_log('request failed: ' . $error);
@@ -75,7 +82,7 @@ function write_error(\Throwable $error): void
     if ($error->fields !== null && !$error->fields->isEmpty()) {
         $body['fields'] = $error->fields;
     }
-    write_json($error->status, ['error' => $body]);
+    return [$error->status, encode(['error' => $body])];
 }
 
 // Requests.

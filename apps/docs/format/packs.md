@@ -57,7 +57,7 @@ command = 'test -z "$(gofmt -l .)" && go vet ./...'
 [[files]]
 source = "model.md.j2"                 # in templates/
 path = "{{ model.name | kebab }}.md"   # in the output directory
-each = "models"                        # once per model; also enums, functions, policies
+each = "models"                        # once per model; also enums, functions, policies, routes
 when = "app.models"                    # an expression; the file is skipped when false
 owner = "codabra"                      # or "user": written once, then never touched
 ```
@@ -70,23 +70,48 @@ generation stops when the specification uses something the pack does not list.
 A file whose `owner` is `user` is a place for code of your own: Codabra writes
 it when it is missing and never overwrites or deletes it.
 
+### Extending a pack
+
+A pack can start from another one and change only what differs:
+
+```toml
+[pack]
+name = "nextjs"
+extends = "node"
+title = "Next.js"
+description = "HTTP API in TypeScript with Next.js route handlers and SQLite"
+revision = 1
+```
+
+The manifest is the base pack's, with this pack's values in place of the base's
+ones: tables merge key by key, any other value (such as the `files` list)
+replaces the base's whole. The templates are the base pack's plus this pack's,
+which replace the base's at the same path. The built-in `nextjs` and `symfony`
+packs extend `node` and `php` this way. A project pack that extends its own name
+refines the built-in pack of that name.
+
 ## Templates
 
 Templates receive one context:
 
-| Key        | Content                                                                                                                 |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `app`      | The application: `name`, `features`, `enums`, `models`, `auth`, `functions`, `endpoints`, `policies`, `events`, `views` |
-| `target`   | `name`, `pack`, `output`, `database`, `port` and the target's `options`                                                 |
-| `versions` | The pack's `[versions]`                                                                                                 |
-| `http`     | Error codes and messages, validation patterns, the `datetime` format, Argon2id parameters, the sessions table           |
-| `codabra`  | `version` of the generator                                                                                              |
+| Key        | Content                                                                                                                           |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `app`      | The application: `name`, `features`, `enums`, `models`, `auth`, `functions`, `endpoints`, `routes`, `policies`, `events`, `views` |
+| `target`   | `name`, `pack`, `output`, `database`, `port` and the target's `options`                                                           |
+| `versions` | The pack's `[versions]`                                                                                                           |
+| `http`     | Error codes and messages, validation patterns, the `datetime` format, Argon2id parameters, the sessions table                     |
+| `codabra`  | `version` of the generator                                                                                                        |
 
 With `each`, the current item is also available under its own name (`model`,
-`enum`, `function`, `policy`) and as `item`. `codabra inspect` prints the
-compiled application; the context adds what templates need on top of it, such as
-column names, the endpoints' parameters in order and the type of every
-expression.
+`enum`, `function`, `policy`, `route`) and as `item`. A route is a distinct path
+of the endpoints, for frameworks that route by files: its `path`, its `segments`
+and the names of its `endpoints`. Its parameters are named by slot: paths that
+share a prefix use the same name at the same position, the parameter name of the
+first path in order, as each endpoint's `segments` record in `slot`
+(`/projects/:id` and `/projects/:project/tasks` give `/projects/[id]` and
+`/projects/[id]/tasks`). `codabra inspect` prints the compiled application; the
+context adds what templates need on top of it, such as column names, the
+endpoints' parameters in order and the type of every expression.
 
 Filters: `pascal`, `camel`, `snake`, `kebab`, `plural`, `local` (a variable name
 that avoids reserved words), `quote` (a double-quoted string literal), `squote`

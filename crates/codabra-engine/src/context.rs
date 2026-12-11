@@ -83,6 +83,7 @@ impl Builder<'_> {
     fn app(&self) -> Value {
         let app = self.app;
         let endpoint_names = endpoint_names(&app.endpoints);
+        let slots = slots(&app.endpoints);
         json!({
             "name": app.name,
             "features": app.features,
@@ -101,7 +102,14 @@ impl Builder<'_> {
                 })
             }),
             "functions": app.functions.iter().map(|function| self.function(function)).collect::<Vec<_>>(),
-            "endpoints": app.endpoints.iter().zip(&endpoint_names).map(|(endpoint, name)| self.endpoint(endpoint, name)).collect::<Vec<_>>(),
+            "endpoints": app
+                .endpoints
+                .iter()
+                .zip(&endpoint_names)
+                .zip(&slots)
+                .map(|((endpoint, name), slots)| self.endpoint(endpoint, name, slots))
+                .collect::<Vec<_>>(),
+            "routes": routes(&app.endpoints, &endpoint_names, &slots),
             "policies": app.policies.iter().map(|policy| self.policy(policy)).collect::<Vec<_>>(),
             "events": app.events.iter().map(|event| json!({ "model": event.model, "event": event_name(event.event), "function": event.function })).collect::<Vec<_>>(),
             "views": app.views,
@@ -203,7 +211,7 @@ impl Builder<'_> {
         })
     }
 
-    fn endpoint(&self, endpoint: &Endpoint, name: &str) -> Value {
+    fn endpoint(&self, endpoint: &Endpoint, name: &str, slots: &[Option<String>]) -> Value {
         let model_name = match &endpoint.action {
             Action::List { model, .. }
             | Action::Get { model, .. }
@@ -261,9 +269,9 @@ impl Builder<'_> {
             "key": endpoint.key(),
             "method": endpoint.method.to_string(),
             "path": endpoint.path.to_string(),
-            "segments": endpoint.path.segments.iter().map(|segment| match segment {
+            "segments": endpoint.path.segments.iter().zip(slots).map(|(segment, slot)| match segment {
                 Segment::Literal(text) => json!({ "literal": text }),
-                Segment::Param(name) => json!({ "param": name }),
+                Segment::Param(name) => json!({ "param": name, "slot": slot }),
             }).collect::<Vec<_>>(),
             "params": endpoint.params.iter().map(|item| param(item, false)).collect::<Vec<_>>(),
             "query": endpoint.query.iter().map(|item| param(item, false)).collect::<Vec<_>>(),
@@ -605,6 +613,80 @@ fn default_value(value: &DefaultValue) -> Value {
         DefaultValue::Bool(b) => json!({ "kind": "bool", "value": b }),
         DefaultValue::Now => json!({ "kind": "now", "value": null }),
     }
+}
+
+/// The slot of every path parameter, by endpoint and segment: one name for each position after
+/// a given prefix, the parameter name of the first endpoint in path order. Frameworks that route
+/// by directories (Next.js) need the same name wherever paths share a prefix.
+fn slots(endpoints: &[Endpoint]) -> Vec<Vec<Option<String>>> {
+    let mut order: Vec<usize> = (0..endpoints.len()).collect();
+    order.sort_by_key(|&index| endpoints[index].path.to_string());
+    let mut by_prefix: HashMap<Vec<Option<&str>>, String> = HashMap::new();
+    let mut slots = vec![Vec::new(); endpoints.len()];
+    for index in order {
+        let mut prefix: Vec<Option<&str>> = Vec::new();
+        let mut taken: Vec<String> = Vec::new();
+        for segment in &endpoints[index].path.segments {
+            match segment {
+                Segment::Literal(text) => {
+                    prefix.push(Some(text));
+                    slots[index].push(None);
+                }
+                Segment::Param(name) => {
+                    let slot = by_prefix
+                        .entry(prefix.clone())
+                        .or_insert_with(|| {
+                            let mut slot = name.clone();
+                            let mut count = 1;
+                            while taken.contains(&slot) {
+                                count += 1;
+                                slot = format!("{name}{count}");
+                            }
+                            slot
+                        })
+                        .clone();
+                    taken.push(slot.clone());
+                    prefix.push(None);
+                    slots[index].push(Some(slot));
+                }
+            }
+        }
+    }
+    slots
+}
+
+/// The distinct paths of the endpoints, with their parameters named by slot, in order of first
+/// appearance: one route file per path for frameworks that route by files.
+fn routes(endpoints: &[Endpoint], names: &[String], slots: &[Vec<Option<String>>]) -> Vec<Value> {
+    let mut routes: Vec<(String, Value, Vec<&str>)> = Vec::new();
+    for ((endpoint, name), slots) in endpoints.iter().zip(names).zip(slots) {
+        let segments: Vec<Value> = endpoint
+            .path
+            .segments
+            .iter()
+            .zip(slots)
+            .map(|(segment, slot)| match segment {
+                Segment::Literal(text) => json!({ "literal": text }),
+                Segment::Param(_) => json!({ "param": slot }),
+            })
+            .collect();
+        let path: String = endpoint
+            .path
+            .segments
+            .iter()
+            .zip(slots)
+            .map(|(segment, slot)| match segment {
+                Segment::Literal(text) => format!("/{text}"),
+                Segment::Param(_) => format!("/:{}", slot.as_deref().unwrap_or_default()),
+            })
+            .collect();
+        let path = if path.is_empty() { "/".to_owned() } else { path };
+        match routes.iter_mut().find(|(existing, _, _)| *existing == path) {
+            Some((_, _, endpoints)) => endpoints.push(name),
+            None => routes.push((path, Value::Array(segments), vec![name])),
+        }
+    }
+    routes.into_iter().map(|(path, segments, endpoints)| json!({ "path": path, "segments": segments, "endpoints": endpoints })).collect()
 }
 
 /// Unique names of the endpoints: `list_posts`, `get_post`, `run_publish_post`.

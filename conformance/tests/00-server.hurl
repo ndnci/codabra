@@ -10,6 +10,34 @@ jsonpath "$.error.code" == "not_found"
 jsonpath "$.error.message" == "Not found."
 jsonpath "$.error.fields" not exists
 
+# Paths match exactly: no trailing slash, no other case, and only the endpoint's methods.
+GET {{base}}/api/projects/
+HTTP 404
+[Asserts]
+header "Content-Type" == "application/json; charset=utf-8"
+jsonpath "$.error.code" == "not_found"
+
+GET {{base}}/API/projects
+HTTP 404
+[Asserts]
+jsonpath "$.error.code" == "not_found"
+
+DELETE {{base}}/api/projects
+HTTP 404
+[Asserts]
+header "Content-Type" == "application/json; charset=utf-8"
+jsonpath "$.error.code" == "not_found"
+
+OPTIONS {{base}}/api/projects
+HTTP 404
+[Asserts]
+jsonpath "$.error.code" == "not_found"
+
+GET {{base}}/
+HTTP 404
+[Asserts]
+jsonpath "$.error.code" == "not_found"
+
 GET {{base}}/api/projects/not-a-uuid
 HTTP 404
 [Asserts]

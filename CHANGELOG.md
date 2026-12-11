@@ -39,6 +39,15 @@ This file is managed with
 - Error bodies list `code`, `message` and `fields` in that order, with the
   fields sorted by name, in every target.
 - Add the `squote` template filter.
+- Add the `nextjs` target: the node pack's API served by Next.js 16 route
+  handlers, one route file per path, built as a standalone server.
+- Add the `symfony` target: the php pack's API served by Symfony 8.2
+  (HttpKernel, attribute routes, a console command for migrations) on
+  FrankenPHP, with Composer and PHPStan.
+- A pack can extend another with `[pack] extends`, merging its manifest and
+  templates over the base pack's; `each = "routes"` writes one file per path.
+- The node and php runtimes no longer write responses themselves, so frameworks
+  can share them.
 - Add the conformance suite (`conformance/`): one application and HTTP tests
   that every target must pass in Docker, run by CI.
 - Narrow optional values through `and`, `or` and `not` in conditions.

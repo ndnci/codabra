@@ -251,3 +251,80 @@ each = "models"
     assert!(created.contains(&"out/product.txt"), "{created:?}");
     assert_eq!(fs::read_to_string(dir.path().join("out/order.txt")).unwrap().trim_end(), "Order: id, product, quantity");
 }
+
+#[test]
+fn a_project_pack_extends_a_builtin_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings = "version: 1\nname: shop\ntargets:\n  api:\n    target: routes\n    output: out\n";
+    let endpoints = "
+functions:
+  CountOrders:
+    params:
+      product: uuid
+    returns: int
+    steps:
+      - list: Order
+        where: { product: product }
+        as: orders
+      - return: len(orders)
+endpoints:
+  GET /api/products/:product/order-count: run CountOrders
+resources:
+  Product: {}
+";
+    write_project(dir.path(), settings, &[("catalog.yml", CATALOG), ("endpoints.yml", endpoints)]);
+    let pack = dir.path().join(".codabra/targets/routes");
+    fs::create_dir_all(pack.join("templates")).unwrap();
+    // The go pack's manifest and templates, with this pack's files and one new template.
+    fs::write(
+        pack.join("target.toml"),
+        r#"
+[pack]
+name = "routes"
+extends = "go"
+title = "Routes"
+description = "The go pack's go.mod and a list of routes"
+
+[versions]
+go = "1.0"
+
+[[files]]
+source = "go.mod.j2"
+path = "go.mod"
+
+[[files]]
+source = "route.txt.j2"
+path = "routes{% for segment in route.segments %}/{{ segment.param or segment.literal }}{% endfor %}.txt"
+each = "routes"
+"#,
+    )
+    .unwrap();
+    fs::write(
+        pack.join("templates/route.txt.j2"),
+        "{% for e in app.endpoints if e.name in route.endpoints %}{{ e.method }} {{ e.path }}:{% for s in e.segments if s.param %} {{ s.param }}={{ s.slot }}{% endfor %}{{ \"\\n\" }}{% endfor %}",
+    )
+    .unwrap();
+
+    generate(dir.path());
+    let go_mod = fs::read_to_string(dir.path().join("out/go.mod")).unwrap();
+    assert!(go_mod.contains("\ngo 1.0\n"), "{go_mod}");
+    // `:product` after /api/products takes the slot `id` of GET /api/products/:id.
+    let count = fs::read_to_string(dir.path().join("out/routes/api/products/id/order-count.txt")).unwrap();
+    assert_eq!(count, "GET /api/products/:product/order-count: product=id\n");
+    let item = fs::read_to_string(dir.path().join("out/routes/api/products/id.txt")).unwrap();
+    assert!(item.starts_with("GET /api/products/:id: id=id\n"), "{item}");
+}
+
+#[test]
+fn a_pack_that_extends_itself_in_a_loop_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings = "version: 1\nname: shop\ntargets:\n  api:\n    target: a\n    output: out\n";
+    write_project(dir.path(), settings, &[("catalog.yml", CATALOG)]);
+    for (name, base) in [("a", "b"), ("b", "a")] {
+        let pack = dir.path().join(".codabra/targets").join(name);
+        fs::create_dir_all(&pack).unwrap();
+        fs::write(pack.join("target.toml"), format!("[pack]\nname = \"{name}\"\nextends = \"{base}\"\n")).unwrap();
+    }
+    let error = plan(dir.path(), false).unwrap_err();
+    assert!(error.to_string().contains("pack.extends"), "{error}");
+}

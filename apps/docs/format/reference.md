@@ -295,9 +295,11 @@ they were created.
 | `update` | 200, record           | 404            |
 | `delete` | 204, empty body       | 404            |
 
-In a request body, `null` is accepted only for an optional field, and an unknown
-field is an error. Deleting a record deletes the records whose required
-belongs-to field points at it and clears the optional ones.
+Paths match exactly: a trailing slash, another letter case or a method the path
+does not have answers 404, like any unknown path. In a request body, `null` is
+accepted only for an optional field, and an unknown field is an error. Deleting
+a record deletes the records whose required belongs-to field points at it and
+clears the optional ones.
 
 Errors share one body, its keys always in this order and the fields sorted by
 name:

@@ -3,17 +3,10 @@
 // The {{ app.name }} API server. It listens on PORT ({{ target.port }} by default) and stores its
 // data in the SQLite database DATABASE_PATH (data/app.db by default).
 
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { open } from "./app/app.ts";
+import { routes } from "./app/routes.ts";
 
-import { migrate, routes } from "./app/app.ts";
-
-const path = process.env.DATABASE_PATH || "data/app.db";
-mkdirSync(dirname(path), { recursive: true });
-const db = new DatabaseSync(path);
-db.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
-migrate(db);
+const db = open(process.env.DATABASE_PATH || "data/app.db");
 
 const port = Number(process.env.PORT || "{{ target.port }}");
 const server = routes(db).listen(port, () => {

@@ -15,3 +15,9 @@ targets:
   php:
     output: build/php
     port: 8080
+  nextjs:
+    output: build/nextjs
+    port: 8080
+  symfony:
+    output: build/symfony
+    port: 8080
