@@ -27,7 +27,7 @@ jobs:
       BRANCH: chore/targets-update
       TITLE: 'chore(targets): update the pinned versions'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
 
