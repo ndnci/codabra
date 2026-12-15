@@ -30,7 +30,7 @@ manifests.
 | Pack      | Description                                                   | Extends | Pins                                                                                |
 | --------- | ------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------- |
 | `go`      | HTTP API with net/http and SQLite                             |         | alpine 3.25, go 1.27, golang.org/x/crypto v0.61.0, modernc.org/sqlite v1.64.0       |
-| `nextjs`  | HTTP API in TypeScript with Next.js route handlers and SQLite | `node`  | @types/react 19.3.3, next 16.5.1, react 19.3.1, react-dom 19.3.1                    |
+| `nextjs`  | HTTP API in TypeScript with Next.js route handlers and SQLite | `node`  | @types/react 19.3.4, next 16.5.1, react 19.3.1, react-dom 19.3.1                    |
 | `node`    | HTTP API in TypeScript with Express and SQLite                |         | @types/express 5.0.6, @types/node 26.6.12, express 5.3.0, node 26, typescript 7.0.2 |
 | `php`     | HTTP API in plain PHP with SQLite, served by FrankenPHP       |         | frankenphp 1.14, php 8.6                                                            |
 | `symfony` | HTTP API in PHP with Symfony and SQLite, served by FrankenPHP | `php`   | composer 2, phpstan 2.4, symfony 8.2                                                |
