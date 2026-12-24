@@ -108,6 +108,11 @@ apps/docs    the documentation
 See the [documentation](https://ndnci.github.io/codabra/) and
 [Contributing](https://ndnci.github.io/codabra/contributing/overview).
 
+## Sponsor
+
+[GitHub Sponsors](https://github.com/sponsors/ndnci): give once or every month
+to NDNCI, the organization that makes Codabra.
+
 ## License
 
 Codabra is source-available under the [Elastic License 2.0](LICENSE).
