@@ -53,6 +53,15 @@ pull request.
    the checks.
 6. Finish every task by giving the pull request's link.
 
+A pull request that changes only text (Markdown, `apps/docs`),
+`.github/FUNDING.yml` or the spelling dictionaries (`cspell.json`, `.cspell/`)
+skips the Rust and conformance jobs, and its merge starts no CI run and no image
+on `main`. The generated pages (`apps/docs/format/generate.md`,
+`capabilities.md`), the published schemas and every file under `crates/`,
+`targets/`, `conformance/`, `examples/` and `xtask/` stay code. The list is
+written three times, keep them in step: `paths` and the `changes` job in
+`.github/workflows/ci.yml`, `paths` in `.github/workflows/container.yml`.
+
 Pull requests from other contributors are reviewed and merged by the maintainer
 by hand. Pushing anything other than a work branch (`main`, tags, releases,
 packages) still needs an explicit request. Dependabot pull requests merge by
