@@ -1,8 +1,34 @@
 name: CI
 
+# What is "not code": text nothing builds from (Markdown, the documentation site), the Sponsor
+# button's file and the spelling dictionaries. A change of those files alone starts no build and
+# no test: a push to main starts no run at all (`paths` below), and on a pull request the
+# `changes` job leaves only the jobs that read text, Quality checks and Spelling, and CI ok. The
+# generated pages, the published schemas and every file of the source folders stay code, whatever
+# their extension: Rust jobs read them.
+#
+# The same list is written three times, keep them in step: `paths` below, the two expressions of
+# the `changes` job, and `paths` in container.yml.
 on:
   push:
     branches: [main, dev]
+    paths:
+      - '**'
+      # Not code.
+      - '!**.md'
+      - '!apps/docs/**'
+      - '!.github/FUNDING.yml'
+      - '!cspell.json'
+      - '!.cspell/**'
+      # Code all the same: a later line wins over an earlier one.
+      - 'crates/**'
+      - 'targets/**'
+      - 'conformance/**'
+      - 'examples/**'
+      - 'xtask/**'
+      - 'apps/docs/format/generate.md'
+      - 'apps/docs/format/capabilities.md'
+      - 'apps/docs/public/schemas/**'
   pull_request:
     branches: [main, dev]
   # The targets update workflow starts it on its pull request's branch: pull requests opened
@@ -14,6 +40,47 @@ env:
   LINUX_PACKAGES: libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libfontconfig-dev libfreetype-dev
 
 jobs:
+  # Says whether a pull request changes anything that is built or tested. A required check cannot
+  # be left out by a path filter (it would wait for ever), so the workflow always starts and the
+  # heavy jobs are skipped instead. Anything that is not a pull request (a push, a run started by
+  # hand or by the targets update workflow) runs every job.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PR" ]; then
+            echo "Not a pull request: every job runs."
+            echo "code=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A renamed file counts under both of its names.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)' >files.txt
+          # The list of the `paths` filter at the top of this file: keep them in step.
+          text='\.md$|^apps/docs/|^\.github/FUNDING\.yml$|^cspell\.json$|^\.cspell/'
+          code='^(crates|targets|conformance|examples|xtask)/|^apps/docs/(format/(generate|capabilities)\.md$|public/schemas/)'
+          grep -E "$code" files.txt >code.txt || true
+          grep -Ev "$text" files.txt >>code.txt || true
+          if [ -s code.txt ]; then
+            echo "These files are built or tested: every job runs."
+            sort -u code.txt
+            echo "code=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "Only text, the funding file or the spelling dictionaries changed: no build, no test."
+            echo "code=false" >>"$GITHUB_OUTPUT"
+          fi
+
+  # Formatting, lint and the documentation build read text too: on every pull request.
   quality:
     name: Quality checks
     runs-on: ubuntu-latest
@@ -47,6 +114,8 @@ jobs:
   # minimum Rust version and the dependency policy (deny.toml).
   rust-checks:
     name: Rust formatting and lints
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -64,6 +133,8 @@ jobs:
 
   rust-tests:
     name: Rust tests (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -84,6 +155,8 @@ jobs:
 
   rust-msrv:
     name: Minimum Rust versions
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -106,6 +179,8 @@ jobs:
 
   rust-deny:
     name: Licences and advisories
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -119,6 +194,8 @@ jobs:
   # language's tools, runs it in Docker and passes the HTTP suite (conformance/).
   conformance:
     name: Conformance (${{ matrix.target }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -133,7 +210,7 @@ jobs:
       - run: cargo build --package codabra-cli --locked
       - run: conformance/run.sh ${{ matrix.target }}
 
-  # Code, comments and documentation are written in English (cspell.json).
+  # Code, comments and documentation are written in English (cspell.json): on every pull request.
   spelling:
     name: Spelling
     runs-on: ubuntu-latest
@@ -149,7 +226,7 @@ jobs:
   # The required check of the main ruleset: one stable name, whatever jobs run above.
   ok:
     name: CI ok
-    needs: [quality, rust-checks, rust-tests, rust-msrv, rust-deny, conformance, spelling]
+    needs: [changes, quality, rust-checks, rust-tests, rust-msrv, rust-deny, conformance, spelling]
     if: always()
     runs-on: ubuntu-latest
     permissions:

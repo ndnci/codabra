@@ -1,5 +1,6 @@
 # Publishes ghcr.io/ndnci/codabra for linux/amd64 and linux/arm64:
-#   * `edge` from every change on main;
+#   * `edge` from every change of code on main (text, the funding file and the spelling
+#     dictionaries build nothing: the list of ci.yml, keep both in step);
 #   * `X.Y.Z` and `X.Y` from a version tag, plus `X` from 1.0 on, and `latest` only for a
 #     version without a suffix (0.3.0-rc.1 is a pre-release).
 name: Container image
@@ -8,6 +9,24 @@ on:
   push:
     branches: [main]
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+    # For main only: GitHub does not apply a path filter to a tag, so a version is always built.
+    paths:
+      - '**'
+      # Not code.
+      - '!**.md'
+      - '!apps/docs/**'
+      - '!.github/FUNDING.yml'
+      - '!cspell.json'
+      - '!.cspell/**'
+      # Code all the same: a later line wins over an earlier one.
+      - 'crates/**'
+      - 'targets/**'
+      - 'conformance/**'
+      - 'examples/**'
+      - 'xtask/**'
+      - 'apps/docs/format/generate.md'
+      - 'apps/docs/format/capabilities.md'
+      - 'apps/docs/public/schemas/**'
 
 permissions:
   contents: read

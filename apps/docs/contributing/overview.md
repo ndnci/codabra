@@ -53,6 +53,14 @@ Pull requests pass the **CI ok** check, which needs:
 - `cargo xtask targets docs --check`: the generated pages are current;
 - `pnpm format:check`, `pnpm lint`, `pnpm spellcheck` and `pnpm docs:build`.
 
+A pull request that changes only text (Markdown, this site), the Sponsor
+button's file (`.github/FUNDING.yml`) or the spelling dictionaries builds and
+tests nothing: only the last line runs, and its merge starts no CI run and no
+image on `main`. The generated pages, the published schemas and every file under
+`crates/`, `targets/`, `conformance/`, `examples/` and `xtask/` are code,
+whatever their extension. The list is at the top of `.github/workflows/ci.yml`;
+`.github/workflows/container.yml` has the same.
+
 ## Changing a target
 
 A pack is `targets/<name>/target.toml` and its `templates/` (see
