@@ -17,14 +17,14 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^9.17.0",
-    "@typescript-eslint/eslint-plugin": "^8.75.0",
-    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.7.0",
-    "prettier": "^3.10.2"
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3"
   },
   "packageManager": "pnpm@9.0.0",
   "engines": {
